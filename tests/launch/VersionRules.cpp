@@ -210,7 +210,8 @@ namespace
       {R"(tools/(deploy/deploy-remote\.ps1|provision/cloud-init\.sh\.tmpl))", "asks a server of ours how it is"},
       {R"(\.github/scripts/faf_game_version\.py|scripts/perf/vault_scan\.py|tools/(parity-data|replay-parity|server-shadow)/\w+\.py|\.github/workflows/parity-prewarm\.yml)",
        "replays and data of FAF, which people play and nobody builds with"},
-      {R"(cmake/launch/systems/linux\.cmake|tools/ui-textures/render\.py)", "tells people what to install"},
+      {R"(cmake/launch/systems/linux\.cmake|cmake/toolchains/emsdk\.cmake|tools/ui-textures/render\.py)",
+       "tells people what to install"},
     };
     return fetchers;
   }

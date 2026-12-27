@@ -112,6 +112,7 @@ set(_scfa_native
   MathCalls.AFunctionHasOneNameOnEachSystem
   MathCalls.OfAMachOObject
   MathCalls.OfAnElfObjectWithAProfile
+  MathCalls.OfAWebAssemblyObject
   X87Includes.StayInTheirLayers
   X87Includes.EachSourceIsReadAndNoneMayBeMissing
   X87Registers.OfTheWrongShotAreFound

@@ -105,6 +105,9 @@ TEST_F(
   AnInstantBefore1970TakesItsOwnOffset
 )
 {
+#if SCFA_PLATFORM_WASM
+  GTEST_SKIP() << "cannot work here: JavaScript has the time zone, and a program cannot choose another by TZ";
+#endif
   const std::uint64_t utcTicks = kUnixEpochTicks - 5000000ull; // 1969-12-31 23:59:59.500 UTC
   const FILETIME utc = ToFileTime(utcTicks);
   FILETIME local{};
@@ -118,6 +121,9 @@ TEST_F(
   WestOfUtcTheLocalTimeOfTheEpochFallsIn1969
 )
 {
+#if SCFA_PLATFORM_WASM
+  GTEST_SKIP() << "cannot work here: JavaScript has the time zone, and a program cannot choose another by TZ";
+#endif
   const FILETIME utc = ToFileTime(kUnixEpochTicks + 456789000ull); // 1970-01-01 00:00:45.6789 UTC
   FILETIME local{};
   ASSERT_NE(::FileTimeToLocalFileTime(&utc, &local), FALSE);

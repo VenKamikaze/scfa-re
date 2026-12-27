@@ -24,9 +24,10 @@ namespace lua
    * Windows and Linux reserve the range below 4 GB, so the bits are the address. macOS never maps
    * the low 4 GB (the __PAGEZERO segment), so its range lies anywhere and the bits are the offset
    * into it plus 16 MB - the address the other builds' range normally starts at - so a pointer's
-   * bits, and with them the hash a pointer key takes in a table, are the same as theirs.
+   * bits, and with them the hash a pointer key takes in a table, are the same as theirs. So it is
+   * in WebAssembly, whose allocator puts the range where it likes.
    */
-#if SCFA_PLATFORM_MACOS // __PAGEZERO covers the low 4 GB
+#if SCFA_PLATFORM_MACOS || SCFA_PLATFORM_WASM // __PAGEZERO covers the low 4 GB; the allocator chooses the address
   /// The range's base less 16 MB, set once before any Lua object exists (ArenaReserve).
   inline std::uintptr_t gArenaBias = 0;
 #else

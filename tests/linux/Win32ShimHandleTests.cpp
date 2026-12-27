@@ -46,9 +46,14 @@ TEST(
   // Windows keeps the object while a wait holds it; closing the handle doesn't signal it.
   const HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
   std::atomic<DWORD> result{0xFFFFFFFFu};
+  std::atomic<bool> started{false}; // a thread that starts late would find the handle closed already
   std::thread waiter([&] {
+    started = true;
     result = WaitForSingleObject(event, 300);
   });
+  while (!started) {
+    std::this_thread::yield();
+  }
   std::this_thread::sleep_for(std::chrono::milliseconds(50));
   ASSERT_TRUE(CloseHandle(event));
   waiter.join();

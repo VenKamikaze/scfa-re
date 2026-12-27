@@ -316,7 +316,7 @@ namespace
     StopsAHeaderAtItsLimit
   )
   {
-#if !SCFA_PLATFORM_WINDOWS
+#if !SCFA_PLATFORM_WINDOWS && !SCFA_PLATFORM_WASM // both have no limit for the files of a program
     const CFileLimit limit(100'000); // it stops a header that goes through another file, before the limits here do
 #endif
     for (const SKeyframeLimits& limits : {SKeyframeLimits{.raw = 100'000}, SKeyframeLimits{.packed = 100'000}}) {
@@ -446,6 +446,9 @@ namespace
     const bool saved = file.Commit(mPath);
     const std::string error = file.Error();
 #else
+#if SCFA_PLATFORM_WASM
+    GTEST_SKIP() << "cannot work here: a WebAssembly program cannot limit its files (setrlimit), so no write fails";
+#endif
     const std::string bytes = Noise(300'000);
     std::string error;
     bool saved = true;

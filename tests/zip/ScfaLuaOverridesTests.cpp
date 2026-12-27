@@ -406,6 +406,7 @@ TEST(
   std::filesystem::remove_all(root, error);
 }
 
+#if GTEST_HAS_DEATH_TEST // a WebAssembly program starts no other
 namespace
 {
   /**
@@ -448,3 +449,4 @@ TEST(
   EXPECT_EXIT(ExitWithAnArchiveMounted(root), ::testing::ExitedWithCode(0), "leaving with the archive mounted");
   std::filesystem::remove_all(root, error);
 }
+#endif

@@ -30,6 +30,21 @@
       ".quad __ZTVN10__cxxabiv117__class_type_infoE+16\n"                                                              \
       ".quad __ZTS" NAME "\n"                                                                                          \
       ".text\n");
+#elif SCFA_PLATFORM_WASM // its assembler knows no sections of this kind, so the compiler writes the same two objects
+extern "C" const void* const kClassTypeInfoVtable[] __asm__("_ZTVN10__cxxabiv117__class_type_infoE");
+namespace
+{
+  struct ClientTypeInfo
+  {
+    const void* vtable;
+    const char* name;
+  };
+} // namespace
+#define SCFA_CLIENT_TYPEINFO(NAME)                                                                                     \
+  extern "C" [[gnu::weak]] const char kClientTypeName[] __asm__("_ZTS" NAME) = NAME;                                   \
+  extern "C" [[gnu::weak]] const ClientTypeInfo kClientTypeInfo __asm__("_ZTI" NAME) = {                               \
+    &kClassTypeInfoVtable[2], kClientTypeName                                                                          \
+  };
 #else
 #define SCFA_CLIENT_TYPEINFO(NAME)                                                                                     \
   asm(".section .rodata._ZTS" NAME ",\"a\",@progbits\n"                                                                \

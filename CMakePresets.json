@@ -366,6 +366,16 @@
       "cacheVariables": { "SCFA_MODE": "PLAIN" }
     },
     {
+      "name": "wasm-emscripten-plain",
+      "displayName": "WebAssembly (wasm64) Release (headless simulation, under Node.js)",
+      "warnings": { "dev": true, "deprecated": true },
+      "errors": { "dev": true, "deprecated": true },
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/wasm-emscripten.cmake",
+      "cacheVariables": { "SCFA_MODE": "PLAIN" }
+    },
+    {
       "name": "release-base",
       "description": "One link at a time: that of ThinLTO uses every core, and two may not fit the 7 GB of GitHub's Mac",
       "hidden": true,
@@ -464,6 +474,7 @@
     { "name": "android-arm64-release", "configurePreset": "android-arm64-release", "targets": ["headless", "scfa_sim_math_tests", "scfa_x87_soft_tests", "scfa_x87_fast_tests", "scfa_x87_visible_tests", "scfa_x87_thinlto_tests", "scfa_jobstream_tests", "scfa_nan_sign_tests", "scfa_path_reached_nodes_tests", "scfa_task_stage_tests", "scfa_sync_walk_chunks_tests", "scfa_lua_tests", "scfa-linux-toolchain-check", "scfa-sim-link"] },
     { "name": "android-x64-release-plain", "configurePreset": "android-x64-release-plain", "targets": ["headless", "scfa_sim_math_tests", "scfa_x87_soft_tests", "scfa_x87_fast_tests", "scfa_x87_visible_tests", "scfa_x87_thinlto_tests", "scfa_jobstream_tests", "scfa_nan_sign_tests", "scfa_path_reached_nodes_tests", "scfa_task_stage_tests", "scfa_sync_walk_chunks_tests", "scfa_lua_tests", "scfa-linux-toolchain-check", "scfa-sim-link"] },
     { "name": "android-x64-release", "configurePreset": "android-x64-release", "targets": ["headless", "scfa_sim_math_tests", "scfa_x87_soft_tests", "scfa_x87_fast_tests", "scfa_x87_visible_tests", "scfa_x87_thinlto_tests", "scfa_jobstream_tests", "scfa_nan_sign_tests", "scfa_path_reached_nodes_tests", "scfa_task_stage_tests", "scfa_sync_walk_chunks_tests", "scfa_lua_tests", "scfa-linux-toolchain-check", "scfa-sim-link"] },
+    { "name": "wasm-emscripten-plain", "configurePreset": "wasm-emscripten-plain", "targets": ["headless", "scfa_sim_math_tests", "scfa_math_types_tests", "scfa_x87_soft_tests", "scfa_x87_fast_tests", "scfa_jobstream_tests", "scfa_nan_sign_tests", "scfa_path_reached_nodes_tests", "scfa_task_stage_tests", "scfa_sync_walk_chunks_tests", "scfa_lua_tests", "scfa_fa_lua_tests", "scfa_container_tests", "scfa_collector_pool_tests", "scfa_append_capped_tests", "scfa_build_reach_tests", "scfa_carry_choice_tests", "scfa_cluster_build_tests", "scfa_damage_callback_stack_tests", "scfa_default_skeleton_archive_tests", "scfa_formation_iunit_tests", "scfa_intel_grid_deferred_tests", "scfa_keyframe_file_tests", "scfa_library_memory_tests", "scfa_occupation_manager_tests", "scfa_pose_spare_tests", "scfa_recon_scroll_packet_tests", "scfa_reflection_tests", "scfa_repeated_state_tests", "scfa_replay_mod_check_tests", "scfa_replay_pacing_tests", "scfa_replay_playback_tests", "scfa_scm_skeleton_tests", "scfa_sim_checksum_message_tests", "scfa_sim_load_trace_tests", "scfa_sim_probe_curve_tests", "scfa_vision_cover_tests", "scfa_win32_shim_tests", "scfa-sim-link"] },
     { "name": "release-windows-x64", "configurePreset": "release-windows-x64", "targets": ["scfa_main", "server", "scfa_re_setup"] },
     { "name": "release-windows-x86", "configurePreset": "release-windows-x86", "targets": ["scfa_main"] },
     { "name": "release-linux-x64", "configurePreset": "release-linux-x64", "targets": ["scfa_client", "scfa_re_setup", "scfa_release_sign"] },

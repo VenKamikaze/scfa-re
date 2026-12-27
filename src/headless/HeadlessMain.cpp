@@ -29,6 +29,7 @@
 #include <system_error>
 
 #include "scfa/core/diagnostics/CrashHooks.h"
+#include "scfa/core/utils/BackgroundLogFile.h"
 #include "scfa/core/utils/Global.h"
 #include "moho/app/IWinApp.h"
 #include "moho/app/WinApp.h"
@@ -45,6 +46,7 @@
 #include "moho/sim/SimWorkerOrder.h"
 #include "moho/sim/SimWorkerPool.h"
 #include "platform/FpControl.h"
+#include "platform/NanSign.h"
 #include "platform/X87Precision.h"
 #include "headless/ReplayLaunchCheck.h"
 #include "headless/HeadlessMain.h"
@@ -82,6 +84,8 @@ namespace
     const int exitCode
   )
   {
+    // The last lines of the /log file, which its own thread may not have written yet.
+    scfa::FlushBackgroundLog();
     // Every output stream: stdout, stderr and the --disk-trace file.
     std::fflush(nullptr);
 #if defined(SCFA_COVERAGE_PROFILE)
@@ -814,6 +818,15 @@ int HEADLESS_Main(
   }
 #endif
   std::println("[{}] replay {}", gLabel, options.replayPath);
+#if SCFA_PLATFORM_WASM // the processor below decides it, and nobody knows that one before (platform/NanSign.h)
+  if (!platform::HostHasTheNanSign()) {
+    std::println(
+      "[{}] WARNING this computer's processor gives a NaN the other sign than a PC's, as ARM64 does: a replay in which "
+      "one reaches the checksum will not match (docs/development/WEBASSEMBLY.md)",
+      gLabel
+    );
+  }
+#endif
   std::fflush(stdout);
 
   // From the first mount on, so the trace holds everything the run needs.

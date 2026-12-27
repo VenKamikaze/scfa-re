@@ -120,4 +120,34 @@ void platform::posix::BacktraceSymbolsFd(
   }
 }
 
+#elif SCFA_PLATFORM_WASM // the stack of calls is the JavaScript engine's
+
+#include "platform/posix/Backtrace.h"
+
+#include <cstring>
+
+#include <emscripten/emscripten.h>
+#include <unistd.h>
+
+int platform::posix::Backtrace(
+  void**,
+  int
+) noexcept
+{
+  return 0;
+}
+
+void platform::posix::BacktraceSymbolsFd(
+  void* const*,
+  int,
+  const int fd
+) noexcept
+{
+  char stack[16384];
+  (void)::emscripten_get_callstack(EM_LOG_C_STACK, stack, sizeof(stack));
+  stack[sizeof(stack) - 1] = '\0';
+  (void)!::write(fd, stack, std::strlen(stack));
+  (void)!::write(fd, "\n", 1);
+}
+
 #endif // SCFA_PLATFORM_ANDROID

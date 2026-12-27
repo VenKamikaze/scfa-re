@@ -11,6 +11,7 @@ scfa_stored_profile(
   MACOS headless-macos-arm64.profdata
   ANDROID headless-macos-arm64.profdata # the same processor family and the same software x87
   ANDROID+X64 "-- only emulators run it (cmake/settings/processors.cmake)"
+  WASM "-- none is recorded (docs/development/WEBASSEMBLY.md)"
   # Microsoft writes the size of a pointer into the name of a function: about one in six of those in the profile has the
   # same name in a 32-bit build, with less than a tenth of the counts. Nobody recorded one of its own yet.
   WINDOWS+X86 "-- the 64-bit profile does not know its functions (https://learn.microsoft.com/cpp/build/reference/decorated-names)")
@@ -21,31 +22,36 @@ scfa_setting(optimize compile "the compiler optimizes for speed" FOR everything 
   WINDOWS /O2 # -O3 for clang-cl
   LINUX -O3
   MACOS -O3
-  ANDROID -O3)
+  ANDROID -O3
+  WASM -O3)
 
 scfa_setting(inline compile "any function may be inlined, not only those that ask for it" FOR everything WHEN OPTIMIZED
   WINDOWS /Ob2
   LINUX "-- part of -O3 (https://clang.llvm.org/docs/ClangCommandLineReference.html#optimization-level)"
   MACOS "-- part of -O3 (https://clang.llvm.org/docs/ClangCommandLineReference.html#optimization-level)"
-  ANDROID "-- part of -O3 (https://clang.llvm.org/docs/ClangCommandLineReference.html#optimization-level)")
+  ANDROID "-- part of -O3 (https://clang.llvm.org/docs/ClangCommandLineReference.html#optimization-level)"
+  WASM "-- part of -O3 (https://clang.llvm.org/docs/ClangCommandLineReference.html#optimization-level)")
 
 scfa_setting(no-assert compile "no assert" FOR everything WHEN OPTIMIZED
   WINDOWS /DNDEBUG
   LINUX -DNDEBUG
   MACOS -DNDEBUG
-  ANDROID -DNDEBUG)
+  ANDROID -DNDEBUG
+  WASM -DNDEBUG)
 
 scfa_setting(function-sections compile "each function apart, so that the linker drops what nobody calls" FOR engine
   WINDOWS /Gy
   LINUX -ffunction-sections
   MACOS -ffunction-sections
-  ANDROID -ffunction-sections)
+  ANDROID -ffunction-sections
+  WASM -ffunction-sections)
 
 scfa_setting(data-sections compile "each variable apart, for the same reason" FOR engine
   WINDOWS /Gw
   LINUX -fdata-sections
   MACOS -fdata-sections
-  ANDROID -fdata-sections)
+  ANDROID -fdata-sections
+  WASM -fdata-sections)
 
 # ---- The profile of recorded games ----
 
@@ -53,7 +59,8 @@ scfa_setting(profile compile "optimized for what recorded games ran" FOR everyth
   WINDOWS -fprofile-use=<profile>
   LINUX -fprofile-use=<profile>
   MACOS -fprofile-use=<profile>
-  ANDROID -fprofile-use=<profile>)
+  ANDROID -fprofile-use=<profile>
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 
 # GUARDED(speed): a function that only its own file sees is found in the profile without the folder of that file.
 #   Why, evidence, guard: cmake/ScfaPgoNames.cmake
@@ -61,31 +68,36 @@ scfa_setting(profile-names compile "a profile fits every checkout" FOR everythin
   WINDOWS "-mllvm -static-func-full-module-prefix=false"
   LINUX "-mllvm -static-func-full-module-prefix=false"
   MACOS "-mllvm -static-func-full-module-prefix=false"
-  ANDROID "-mllvm -static-func-full-module-prefix=false")
+  ANDROID "-mllvm -static-func-full-module-prefix=false"
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 
 scfa_setting(profile-of-another-library compile "names of Apple's C++ library are found as the NDK writes them"
   FOR everything WHEN PROFILE PROFILE_OF_APPLE
   WINDOWS "-- it has a profile of its own (cmake/pgo/headless-windows-x64.profdata)"
   LINUX "-- it has a profile of its own (cmake/pgo/headless-linux-x64.profdata)"
   MACOS "-- the profile is its own (cmake/pgo)"
-  ANDROID -fprofile-remapping-file=<profile-names>)
+  ANDROID -fprofile-remapping-file=<profile-names>
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 
 scfa_setting(profile-quiet compile "code that changed since the recording is no fault" FOR everything WHEN PROFILE
   WINDOWS -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin
   LINUX -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin
   MACOS -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin
-  ANDROID -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin)
+  ANDROID -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 
 scfa_setting(cold-code compile "code that no recorded game ran stands apart from the hot code" FOR everything WHEN PROFILE
   WINDOWS "-- the compiler does it for ELF programs only (https://clang.llvm.org/docs/ClangCommandLineReference.html#cmdoption-clang-fsplit-machine-functions)"
   LINUX -fsplit-machine-functions
   MACOS "-- the compiler does it for ELF programs only (https://clang.llvm.org/docs/ClangCommandLineReference.html#cmdoption-clang-fsplit-machine-functions)"
-  ANDROID -fsplit-machine-functions)
+  ANDROID -fsplit-machine-functions
+  WASM "-- it is for native programs, and WebAssembly has no such thing (docs/development/WEBASSEMBLY.md)")
 scfa_setting(cold-code-link link "the same, for what is compiled in the linker" FOR everything WHEN PROFILE THINLTO
   WINDOWS "-- the compiler does it for ELF programs only (https://clang.llvm.org/docs/ClangCommandLineReference.html#cmdoption-clang-fsplit-machine-functions)"
   LINUX -fsplit-machine-functions
   MACOS "-- the compiler does it for ELF programs only (https://clang.llvm.org/docs/ClangCommandLineReference.html#cmdoption-clang-fsplit-machine-functions)"
-  ANDROID -fsplit-machine-functions)
+  ANDROID -fsplit-machine-functions
+  WASM "-- it is for native programs, and WebAssembly has no such thing (docs/development/WEBASSEMBLY.md)")
 
 # Only the programs that the checks run on a Linux host. The system calls of the static bionic for ARM64 branch to
 # __set_errno_internal, which has to lie within 1 MB. With a profile the linker lays functions by who calls whom, and moved
@@ -94,7 +106,8 @@ scfa_setting(static-libc-together link "the static C library reaches its own fun
   WINDOWS "-- only Android's programs for the checks have a static C library (cmake/ScfaPosix.cmake)"
   LINUX "-- only Android's programs for the checks have a static C library (cmake/ScfaPosix.cmake)"
   MACOS "-- only Android's programs for the checks have a static C library (cmake/ScfaPosix.cmake)"
-  ANDROID -Wl,--call-graph-profile-sort=none)
+  ANDROID -Wl,--call-graph-profile-sort=none
+  WASM "-- only Android's programs for the checks have a static C library (cmake/ScfaPosix.cmake)")
 
 # The second option changes no byte of an object. ccache takes its value for the place of the counts, in place of the build
 # folder (https://github.com/ccache/ccache/blob/v4.14.4/src/ccache/ccache.cpp#L2599-L2618): without it no other checkout
@@ -103,12 +116,14 @@ scfa_setting(record compile "counts what the code does, for a new profile" FOR e
   WINDOWS -fprofile-generate -fcoverage-compilation-dir=.
   LINUX -fprofile-generate -fcoverage-compilation-dir=.
   MACOS -fprofile-generate -fcoverage-compilation-dir=.
-  ANDROID -fprofile-generate -fcoverage-compilation-dir=.)
+  ANDROID -fprofile-generate -fcoverage-compilation-dir=.
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 scfa_setting(record-link link "the same" FOR everything WHEN PROFILE_COUNTS
   WINDOWS /INCLUDE:__llvm_profile_runtime
   LINUX -fprofile-generate
   MACOS -fprofile-generate
-  ANDROID -fprofile-generate)
+  ANDROID -fprofile-generate
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 
 # ---- Across files, in the linker ----
 
@@ -116,18 +131,21 @@ scfa_setting(thinlto compile "optimized across files" FOR everything WHEN THINLT
   WINDOWS -flto=thin
   LINUX -flto=thin
   MACOS -flto=thin
-  ANDROID -flto=thin)
+  ANDROID -flto=thin
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 scfa_setting(thinlto-link link "the same" FOR everything WHEN THINLTO
   WINDOWS "-- lld-link sees it in the objects (https://clang.llvm.org/docs/ThinLTO.html)"
   LINUX -flto=thin
   MACOS -flto=thin
-  ANDROID -flto=thin)
+  ANDROID -flto=thin
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 # Without ThinLTO too: Apple's linker does a part of its work only when it is told so, by its manual (-O).
 scfa_setting(optimize-link link "the linker optimizes as much as the compiler" FOR everything WHEN OPTIMIZED
   WINDOWS /opt:lldlto=3
   LINUX -O3
   MACOS -O3
-  ANDROID -O3)
+  ANDROID -O3
+  WASM -O3)
 
 # GUARDED(behaviour): a class of the engine that shares an interface with a dynamic library is seen as shared.
 #   Why: else the engine's implementation is taken for the only one, and a call to the library's object runs it.
@@ -140,12 +158,14 @@ scfa_setting(direct-calls compile "a virtual call with one target in the program
   WINDOWS -fwhole-program-vtables
   LINUX -fwhole-program-vtables
   MACOS -fwhole-program-vtables
-  ANDROID -fwhole-program-vtables)
+  ANDROID -fwhole-program-vtables
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 scfa_setting(direct-calls-link link "the same" FOR everything WHEN THINLTO VTABLES
   WINDOWS "-- lld-link sees it in the objects (https://clang.llvm.org/docs/ThinLTO.html)"
   LINUX -fwhole-program-vtables
   MACOS -fwhole-program-vtables
-  ANDROID -fwhole-program-vtables)
+  ANDROID -fwhole-program-vtables
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 # GUARDED(sim-parity): no object is split into two parts for the linker.
 #   Why: a file with a class table and no name that other files see can't be split. The linker makes one object of all such
 #     files and puts it before the others, so their static initializers run first, those of the client before those of the
@@ -161,14 +181,16 @@ scfa_setting(split-units compile "static initializers run in the order of the li
   WINDOWS -fno-split-lto-unit
   LINUX -fno-split-lto-unit
   MACOS -fno-split-lto-unit
-  ANDROID -fno-split-lto-unit)
+  ANDROID -fno-split-lto-unit
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 # The programs link everything statically, and what a library exports, as Android's client does, says so itself.
 scfa_setting(hidden compile "no library adds a class to the program, unless it is exported" FOR everything
   WHEN THINLTO VTABLES
   WINDOWS "-- a class is hidden there unless it is exported (https://clang.llvm.org/docs/LTOVisibility.html)"
   LINUX -fvisibility=hidden
   MACOS -fvisibility=hidden
-  ANDROID -fvisibility=hidden)
+  ANDROID -fvisibility=hidden
+  WASM "-- not used before recorded games prove the plain build (docs/development/WEBASSEMBLY.md)")
 
 # ---- The linker ----
 
@@ -178,12 +200,14 @@ scfa_setting(drop-unused link "code that nobody calls is dropped" FOR everything
   WINDOWS "-- the next row, a Debug build links with /INCREMENTAL, which excludes it (https://github.com/llvm/llvm-project/blob/main/lld/COFF/Driver.cpp)"
   LINUX -Wl,--gc-sections
   MACOS -Wl,-dead_strip
-  ANDROID -Wl,--gc-sections)
+  ANDROID -Wl,--gc-sections
+  WASM -Wl,--gc-sections)
 scfa_setting(drop-unused-release link "the same, for Windows" FOR everything WHEN OPTIMIZED UNLESS LINE_COUNTS
   WINDOWS /OPT:REF
   LINUX "-- the row before does it (cmake/settings/fast.cmake)"
   MACOS "-- the row before does it (cmake/settings/fast.cmake)"
-  ANDROID "-- the row before does it (cmake/settings/fast.cmake)")
+  ANDROID "-- the row before does it (cmake/settings/fast.cmake)"
+  WASM "-- the row before does it (cmake/settings/fast.cmake)")
 
 # Windows folds every pair of equal functions, as the shipped game did; lld's safe way leaves out those whose address the
 # program looks at.
@@ -192,7 +216,8 @@ scfa_setting(fold-equal link "equal functions are one" FOR everything WHEN OPTIM
   LINUX -Wl,--icf=safe
   LINUX+RECORD "-- it warns about LLVM's library that writes the counts, stripped like the C++ one, and a warning stops the link (cmake/ScfaLinuxLibcxx.cmake)"
   MACOS "-- Apple's linker does it by itself (https://keith.github.io/xcode-man-pages/ld.1.html#no_deduplicate)"
-  ANDROID -Wl,--icf=safe)
+  ANDROID -Wl,--icf=safe
+  WASM "-- its linker has no such option (docs/development/WEBASSEMBLY.md)")
 
 # ---- The software x87 (src/legacy/math/x87) ----
 #
@@ -210,35 +235,40 @@ scfa_setting(x87-optimize compile "the software x87 is optimized for speed in ev
   WINDOWS "-- it computes on the x87 unit (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   LINUX -O3
   MACOS -O3
-  ANDROID -O3)
+  ANDROID -O3
+  WASM -O3)
 
 # Other files keep errno. A square root needs no call beside its instruction.
 scfa_setting(x87-errno compile "no routine of the software x87 reads errno" FOR x87
   WINDOWS "-- it computes on the x87 unit (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   LINUX -fno-math-errno
   MACOS -fno-math-errno
-  ANDROID -fno-math-errno)
+  ANDROID -fno-math-errno
+  WASM -fno-math-errno)
 
 # A routine and a loop start on a boundary that the processor fetches whole. No difference measured on an Apple M4.
 scfa_setting(x87-align compile "the routines and loops of the software x87 start on a fetch boundary" FOR x87
   WINDOWS "-- it computes on the x87 unit (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   LINUX -falign-functions=64 -falign-loops=32
   MACOS -falign-functions=64 -falign-loops=32
-  ANDROID -falign-functions=64 -falign-loops=32)
+  ANDROID -falign-functions=64 -falign-loops=32
+  WASM "-- it is for native programs, and WebAssembly has no such thing (docs/development/WEBASSEMBLY.md)")
 
 # No difference measured: the fast paths have no loops. For the exact model's, on compilers that unroll less.
 scfa_setting(x87-unroll compile "the loops of the exact model are unrolled" FOR x87
   WINDOWS "-- it computes on the x87 unit (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   LINUX -funroll-loops
   MACOS -funroll-loops
-  ANDROID -funroll-loops)
+  ANDROID -funroll-loops
+  WASM -funroll-loops)
 
 # Calls between the routines stay direct. No difference in the code of an executable.
 scfa_setting(x87-visibility compile "calls between the routines of the software x87 stay direct" FOR x87
   WINDOWS "-- it computes on the x87 unit (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   LINUX -fvisibility=hidden
   MACOS -fvisibility=hidden
-  ANDROID -fvisibility=hidden)
+  ANDROID -fvisibility=hidden
+  WASM -fvisibility=hidden)
 
 # Security options of a distribution's or the NDK's defaults, which cost a store and a compare per call. The files handle
 # numbers only: they have no buffer that input could overrun.
@@ -246,14 +276,16 @@ scfa_setting(x87-no-guards compile "no check of buffers that the software x87 do
   WINDOWS "-- it computes on the x87 unit (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   LINUX -fno-stack-protector -ftrivial-auto-var-init=uninitialized
   MACOS -fno-stack-protector -ftrivial-auto-var-init=uninitialized
-  ANDROID -fno-stack-protector -ftrivial-auto-var-init=uninitialized)
+  ANDROID -fno-stack-protector -ftrivial-auto-var-init=uninitialized
+  WASM -fno-stack-protector -ftrivial-auto-var-init=uninitialized)
 
 # The exact model in few functions, in the cold section. A smaller value is slower, a larger one no faster.
 scfa_setting(x87-inline compile "the exact model of the software x87 is in few functions" FOR x87
   WINDOWS "-- it computes on the x87 unit (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   LINUX "-mllvm -inline-threshold=5000"
   MACOS "-mllvm -inline-threshold=5000"
-  ANDROID "-mllvm -inline-threshold=5000")
+  ANDROID "-mllvm -inline-threshold=5000"
+  WASM "-mllvm -inline-threshold=5000")
 
 # Shared instruction sequences would become calls inside the fast paths. No difference at -O3 today.
 scfa_setting(x87-outline compile "no piece of a fast path becomes a call" FOR x87
@@ -262,6 +294,7 @@ scfa_setting(x87-outline compile "no piece of a fast path becomes a call" FOR x8
   LINUX+ARM64 -mno-outline
   MACOS -mno-outline
   ANDROID -mno-outline
+  WASM "-- it is for ARM64 only (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   ANDROID+X64 "-- it is for ARM64 only (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)")
 
 # ELF: a function of the files is never replaced by another library's of that name, so it can be inlined.
@@ -269,7 +302,8 @@ scfa_setting(x87-interposition compile "a routine of the software x87 may be inl
   WINDOWS "-- it computes on the x87 unit (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   LINUX -fno-semantic-interposition
   MACOS "-- the compiler does it for ELF programs only (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
-  ANDROID -fno-semantic-interposition)
+  ANDROID -fno-semantic-interposition
+  WASM "-- it is for native programs, and WebAssembly has no such thing (docs/development/WEBASSEMBLY.md)")
 
 # x86-64: the compiler runtime is called through its address, without a jump in between.
 scfa_setting(x87-plt compile "the software x87 calls the compiler runtime directly" FOR x87
@@ -278,4 +312,5 @@ scfa_setting(x87-plt compile "the software x87 calls the compiler runtime direct
   LINUX+ARM64 "-- a call there would load an address first (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   MACOS "-- the compiler does it for ELF programs only (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   ANDROID "-- a call there would load an address first (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
+  WASM "-- it is for native programs, and WebAssembly has no such thing (docs/development/WEBASSEMBLY.md)"
   ANDROID+X64 -fno-plt)

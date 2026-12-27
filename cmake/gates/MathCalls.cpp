@@ -103,13 +103,21 @@ namespace scfa::gates::math
       std::string_view symbol = TakeLastWord(line);
       const std::string_view kind = TakeLastWord(line);
       constexpr auto kinds =
-        std::to_array<std::string_view>({"ARM64_RELOC_", "X86_64_RELOC_", "R_X86_64_", "R_AARCH64_"});
+        std::to_array<std::string_view>({"ARM64_RELOC_", "X86_64_RELOC_", "R_X86_64_", "R_AARCH64_", "R_WASM_"});
       if (std::ranges::none_of(kinds, [kind](std::string_view start) { return kind.starts_with(start); })) {
         return {};
       }
       if (const std::size_t at = symbol.rfind("0x"); at != std::string_view::npos && at > 0 &&
           (symbol[at - 1] == '-' || symbol[at - 1] == '+') && IsHex(symbol.substr(at + 2))) {
         symbol = symbol.substr(0, at - 1);
+      }
+      if (kind.starts_with("R_WASM_")) { // "sin+0", in decimal, also behind a function
+        const std::size_t at = symbol.find_last_not_of("0123456789");
+        if (
+          at != std::string_view::npos && at > 0 && at + 1 < symbol.size() && (symbol[at] == '+' || symbol[at] == '-')
+        ) {
+          symbol = symbol.substr(0, at);
+        }
       }
       return NameInC(symbol, machO);
     }
@@ -410,9 +418,23 @@ namespace scfa::gates::math
       }
       name += letter;
     }
-    constexpr std::string_view ndk = "std::__ndk1::";
-    for (std::size_t at = name.find(ndk); at != std::string::npos; at = name.find(ndk, at)) {
-      name.replace(at, ndk.size(), "std::__1::");
+    for (const std::string_view own : {"std::__ndk1::", "std::__2::"}) { // Android's library, Emscripten's
+      for (std::size_t at = name.find(own); at != std::string::npos; at = name.find(own, at)) {
+        name.replace(at, own.size(), "std::__1::");
+      }
+    }
+    // A number of 64 bits among the arguments of a template: "1l" on Linux, "1ll" where that is a long long.
+    for (std::size_t at = name.find("ll"); at != std::string::npos; at = name.find("ll", at + 1)) {
+      const bool whole = at + 2 == name.size() || name[at + 2] == ',' || name[at + 2] == '>';
+      if (whole && at > 0 && name[at - 1] >= '0' && name[at - 1] <= '9') {
+        std::size_t first = at;
+        while (first > 0 && name[first - 1] >= '0' && name[first - 1] <= '9') {
+          --first;
+        }
+        if (first > 0 && (name[first - 1] == '<' || name[first - 1] == ' ' || name[first - 1] == '-')) {
+          name.erase(at, 1);
+        }
+      }
     }
     return name;
   }

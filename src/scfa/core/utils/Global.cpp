@@ -9,7 +9,7 @@
 #if SCFA_PLATFORM_POSIX
 #include "platform/posix/SystemPosix.h"
 #endif
-#if SCFA_PLATFORM_LINUX // madvise(MADV_HUGEPAGE) is Linux's transparent huge page advice
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // madvise(MADV_HUGEPAGE) is Linux's transparent huge page advice
 #include <cstdlib>
 #include <sys/mman.h>
 #endif
@@ -467,7 +467,11 @@ namespace
     constexpr std::size_t kSpanBytes = 64u * 1024u;
     constexpr std::size_t kCommitChunkBytes = 1024u * 1024u;
     constexpr std::size_t kHugePageBytes = 2u * 1024u * 1024u;
+#if SCFA_PLATFORM_WASM // whose whole memory ends at 16 GB (cmake/settings/compatible.cmake)
+    constexpr std::size_t kReserveBytes = 4uz << 30;
+#else
     constexpr std::size_t kReserveBytes = 64uz << 30;
+#endif
     constexpr std::size_t kSpanCount = kReserveBytes / kSpanBytes;
     constexpr std::uint32_t kClassCount = 48u;
 
@@ -582,7 +586,7 @@ namespace
     /// 1 MB step got small pages: the kernel gives a huge one only where all 2 MB of it may be used.
     [[nodiscard]] bool HugePagesWanted() noexcept
     {
-#if SCFA_PLATFORM_LINUX // transparent huge pages are a Linux feature
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // transparent huge pages are a Linux feature
       static const bool wanted = [] {
         const char* const value = std::getenv(SCFA_ENV("SMALLPOOL_HUGEPAGES"));
         return value == nullptr || value[0] != '0';
@@ -660,7 +664,7 @@ namespace
             (kReserveBytes - gCommittedBytes < stepBytes) ? kReserveBytes - gCommittedBytes : stepBytes;
           void* const commitStart = reinterpret_cast<void*>(gBase + gCommittedBytes);
           if (::VirtualAlloc(commitStart, commitBytes, MEM_COMMIT, PAGE_READWRITE) != nullptr) {
-#if SCFA_PLATFORM_LINUX // madvise(MADV_HUGEPAGE) is Linux's transparent huge page advice
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // madvise(MADV_HUGEPAGE) is Linux's transparent huge page advice
             if (HugePagesWanted()) {
               (void)::madvise(commitStart, commitBytes, MADV_HUGEPAGE);
             }

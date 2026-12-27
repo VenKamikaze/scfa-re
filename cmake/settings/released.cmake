@@ -9,17 +9,21 @@
 #     right result: docs/rules/every-gain-stays-and-the-cause-is-cured.md
 
 scfa_released(OPTIMIZED "the optimized configuration"
-  WINDOWS yes LINUX yes MACOS yes ANDROID yes ANDROID+X64 "-- only emulators run it")
+  WINDOWS yes LINUX yes MACOS yes ANDROID yes ANDROID+X64 "-- only emulators run it"
+  WASM "-- nobody gets a package of it yet")
 # That a warning stops the build is not demanded here: it changes nothing in the game, and who has a newer compiler can
 # switch it off (docs/development/BUILDING.md, "Settings"). `scfa package` demands it (release-base in CMakePresets.json).
 scfa_released(PROFILE "optimized for what recorded games ran"
   WINDOWS yes
   WINDOWS+X86 "-- none is recorded, and the 64-bit one does not fit (cmake/settings/fast.cmake)"
-  LINUX yes MACOS yes ANDROID yes ANDROID+X64 "-- only emulators run it")
+  LINUX yes MACOS yes ANDROID yes ANDROID+X64 "-- only emulators run it"
+  WASM "-- nobody gets a package of it yet")
 scfa_released(THINLTO "optimized across files"
-  WINDOWS yes LINUX yes MACOS yes ANDROID yes ANDROID+X64 "-- only emulators run it")
+  WINDOWS yes LINUX yes MACOS yes ANDROID yes ANDROID+X64 "-- only emulators run it"
+  WASM "-- nobody gets a package of it yet")
 scfa_released(VTABLES "a virtual call with one target is a direct one"
-  WINDOWS yes LINUX yes MACOS yes ANDROID yes ANDROID+X64 "-- only emulators run it")
+  WINDOWS yes LINUX yes MACOS yes ANDROID yes ANDROID+X64 "-- only emulators run it"
+  WASM "-- nobody gets a package of it yet")
 # Of each pair the games that were played with ThinLTO and direct calls, every checksum equal. One pair's games prove nothing
 # for another. A number stands here only when that game was played with this very pair, a trial and a throwaway commit
 # included: whoever reads it takes it for a proof, and no program can tell an invented one. Until then the pair says "GAP

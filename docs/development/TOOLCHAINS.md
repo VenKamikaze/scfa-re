@@ -121,7 +121,7 @@ There is one condition: **everything keeps working with the original game.** A p
 
 | Rows | What the game takes from it | What shows that all still works |
 |---|---|---|
-| `WINDOWS llvm`, `LINUX llvm`, `ANDROID ndk`, `MACOS llvm`, `WINDOWS msvc` | each instruction of the simulation, and the order that `std::sort` gives equal elements | recorded games on every system, with [the settings that fix the bits](../../cmake/settings/exact.cmake) |
+| `WINDOWS llvm`, `LINUX llvm`, `ANDROID ndk`, `MACOS llvm`, `WASM emsdk`, `WINDOWS msvc` | each instruction of the simulation, and the order that `std::sort` gives equal elements | recorded games on every system, with [the settings that fix the bits](../../cmake/settings/exact.cmake) |
 | `IMAGE server` | the C library under the server's own copy of the simulation | recorded games in that image |
 | `ALL faf-game`, `ALL faf-game-of-call-hashes` | the version whose replays are played, and the hashes to compare with | its replays with the original checksums; hashes recorded anew |
 | `LIBRARY zlib` | the bytes of the game's archives, among them all Lua and blueprints | the same bytes from each entry, old beside new. What it packs may differ: nothing compares packed bytes |

@@ -28,6 +28,9 @@
  *
  * The newer ARM processors can give the PC's sign themselves (FPCR.AH). Apple's M1 and M2 and most phones cannot, so
  * nothing here uses it: a game must not depend on the processor.
+ *
+ * WebAssembly leaves the sign to whoever runs it: it is that of the processor below. The engine is built for the PC's,
+ * and headless says at its start when the computer gives the other one (docs/development/WEBASSEMBLY.md).
  */
 namespace platform
 {
@@ -46,6 +49,18 @@ namespace platform
 
   /// The engine's own "no value": 7FC00000 on a PC. Use it instead of std::numeric_limits<float>::quiet_NaN().
   inline constexpr float kPositiveNaN = std::bit_cast<float>(kNanSignDiffers ? 0xFFC00000u : 0x7FC00000u);
+
+  /**
+   * Whether this computer gives an operation without a result the sign that the engine was built for. Always so in a
+   * native program. WebAssembly has the sign of the processor below, which is known only when it runs.
+   */
+  [[nodiscard]] inline bool HostHasTheNanSign() noexcept
+  {
+    const volatile float infinite = std::bit_cast<float>(0x7F800000u); // volatile: no compiler does it itself
+    const volatile float zero = 0.0f;
+    const bool negative = (std::bit_cast<std::uint32_t>(infinite * zero) & 0x80000000u) != 0;
+    return negative != kNanSignDiffers;
+  }
 
   template <typename Real>
   concept FloatOrDouble = std::is_same_v<Real, float> || std::is_same_v<Real, double>;
@@ -146,6 +161,8 @@ namespace platform
     if !consteval {
 #if SCFA_ARCH_ARM64
       __asm__("" : "+w"(zero));
+#elif SCFA_ARCH_WASM64
+      __asm__("" : "+r"(zero));
 #else
       __asm__("" : "+x"(zero));
 #endif

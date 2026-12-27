@@ -4,6 +4,12 @@
 
 #include "PlatformDefines.h"
 
+// Compilers for Linux define this for every C++ file, and Emscripten's does not. Its C library then leaves out what is
+// not POSIX, such as u_short and u_long. Before the first header of the system, hence here.
+#if SCFA_PLATFORM_WASM && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE 1
+#endif
+
 // Added in our engine implementation (the macOS and Android ports): every thread this code starts
 // goes through platform/posix/FpEnvPosix.cpp's scfa_pthread_create on macOS and Android,
 // std::thread's included (libc++ starts it with an inline call to pthread_create in our own
@@ -24,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <strings.h>
+#include <sys/types.h> // u_short and u_long, which <winsock2.h> has too; glibc's <stdlib.h> brings them, musl's does not
 #include <time.h>
 
 // Windows headers reach the shared code through other headers, so names such as HANDLE,

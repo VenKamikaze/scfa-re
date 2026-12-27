@@ -9,17 +9,18 @@
 // macOS take backtrace(3) and backtrace_symbols_fd(3) from their C library; bionic
 // declares them only from Android 13 (API level 33), so Android walks the stack with the
 // unwinder's _Unwind_Backtrace (platform/posix/Backtrace.cpp), which every C++ runtime
-// with exceptions has.
+// with exceptions has. In WebAssembly the stack of calls is not in the memory: Backtrace gives no
+// addresses there, and BacktraceSymbolsFd writes the calling thread's stack as JavaScript has it.
 
 #if SCFA_PLATFORM_POSIX
 
-#if !SCFA_PLATFORM_ANDROID // bionic declares backtrace(3) from API level 33 only
+#if !SCFA_PLATFORM_ANDROID && !SCFA_PLATFORM_WASM // bionic declares backtrace(3) from API level 33 only, musl never
 #include <execinfo.h>
 #endif
 
 namespace platform::posix
 {
-#if SCFA_PLATFORM_ANDROID // the unwinder's walk, in Backtrace.cpp
+#if SCFA_PLATFORM_ANDROID || SCFA_PLATFORM_WASM // the unwinder's walk or JavaScript's stack, in Backtrace.cpp
   /**
    * Up to `maxFrames` return addresses of the calling thread, the innermost first, as
    * backtrace(3): frame 0 is an address in the function that called Backtrace.

@@ -113,6 +113,11 @@ function(_scfa_try_link out library without)
     set(alone "") # Apple's linker makes nothing without the library of the system
   endif()
   set(shared -shared)
+  if(SCFA_PLATFORM_WASM) # the options of a program are for one with a main and its JavaScript, not for a library
+    set(shared "")
+    set(alone "${PROJECT_SOURCE_DIR}/cmake/try/Main.cpp")
+    string(REGEX REPLACE "[.]dll$" ".js" library "${library}")
+  endif()
   if(NOT library MATCHES "[.]dll$")
     set(shared "")
   endif()

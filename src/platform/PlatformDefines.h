@@ -13,6 +13,8 @@
  *   #if SCFA_PLATFORM_POSIX          Linux or macOS: what POSIX gives both (pthreads, dlopen, kill, fork)
  *   #if SCFA_PLATFORM_ANDROID        Android, which is Linux to the macros above: what its C library
  *                                     (bionic) has or lacks
+ *   #if SCFA_PLATFORM_WASM           WebAssembly by Emscripten, which is Linux to the macros above too: what
+ *                                     its C library (musl) and the browser or Node.js below it have or lack
  *
  * Code only one POSIX platform has (/proc, prctl, Mach) asks for that platform, not for POSIX.
  *
@@ -28,7 +30,7 @@
 #define SCFA_PLATFORM_WINDOWS 0
 #endif
 
-#if defined(__linux__)
+#if defined(__linux__) || defined(__EMSCRIPTEN__)
 #define SCFA_PLATFORM_LINUX 1
 #else
 #define SCFA_PLATFORM_LINUX 0
@@ -38,6 +40,12 @@
 #define SCFA_PLATFORM_ANDROID 1
 #else
 #define SCFA_PLATFORM_ANDROID 0
+#endif
+
+#if defined(__EMSCRIPTEN__)
+#define SCFA_PLATFORM_WASM 1
+#else
+#define SCFA_PLATFORM_WASM 0
 #endif
 
 #if defined(__APPLE__) && defined(__MACH__)
@@ -78,11 +86,18 @@
 #define SCFA_ARCH_ARM64 0
 #endif
 
-#if (SCFA_ARCH_X86 + SCFA_ARCH_X64 + SCFA_ARCH_ARM64) != 1
-#error "platform/PlatformDefines.h: exactly one of x86, x86-64 and ARM64 must be the target"
+/// WebAssembly with 64-bit memory: the engine is not built for the 32-bit one.
+#if defined(__wasm64__)
+#define SCFA_ARCH_WASM64 1
+#else
+#define SCFA_ARCH_WASM64 0
 #endif
 
-#define SCFA_ARCH_64BIT (SCFA_ARCH_X64 || SCFA_ARCH_ARM64)
+#if (SCFA_ARCH_X86 + SCFA_ARCH_X64 + SCFA_ARCH_ARM64 + SCFA_ARCH_WASM64) != 1
+#error "platform/PlatformDefines.h: exactly one of x86, x86-64, ARM64 and wasm64 must be the target"
+#endif
+
+#define SCFA_ARCH_64BIT (SCFA_ARCH_X64 || SCFA_ARCH_ARM64 || SCFA_ARCH_WASM64)
 #define SCFA_ARCH_X87 (SCFA_ARCH_X86 || SCFA_ARCH_X64)
 
 /**

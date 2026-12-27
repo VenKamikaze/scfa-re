@@ -27,6 +27,8 @@
 //                    either); the main thread is set here, and every simulation thread loads it
 //                    again in platform::SetX87PrecisionControl.
 
+// WebAssembly has no control register: it always rounds to nearest, keeps denormals and never traps.
+
 #if !SCFA_PLATFORM_WINDOWS
 
 #include "platform/posix/FpEnvPosix.h"
@@ -61,7 +63,7 @@ namespace platform::posix
     asm volatile("fnstcw %0" : "=m"(controlWord));
     state.x87ControlWord = controlWord;
     state.mxcsr = platform::ReadMxcsr();
-#else
+#elif SCFA_ARCH_ARM64
     state.fpcr = platform::ReadFpcr();
 #endif
     return state;
@@ -79,7 +81,8 @@ namespace
 #pragma clang diagnostic pop
 } // namespace
 
-#if SCFA_PLATFORM_LINUX // lld's --wrap; macOS has no CPU sets and starts threads with the simulation's FPCR
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // lld's --wrap; WebAssembly has no control registers or CPU sets, macOS
+                                               // has no CPU sets and starts threads with the simulation's FPCR
 namespace
 {
   struct ThreadStart

@@ -17,6 +17,11 @@
 # (src/platform/posix/ClientMainPosix.cpp). DXC and FFmpeg are cross-built from their sources there,
 # and the Lua archive's packer is built for the host (cmake/ScfaLuaArchive.cmake).
 
+if(SCFA_PLATFORM_WASM)
+  message(FATAL_ERROR "The game client is not built for WebAssembly yet (docs/development/WEBASSEMBLY.md). Build headless.")
+  return()
+endif()
+
 set(_scfa_client_windows_only
   "^scfa/gal/backends/(d3d9|d3d10|d3d11|d3d12|dxgi)/"
   "/FX11/"

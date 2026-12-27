@@ -17,7 +17,7 @@
 #include "moho/core/Thread.h"
 #include "platform/PlatformDefines.h"
 
-#if SCFA_PLATFORM_LINUX // the online CPUs come from a sysfs file
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // the online CPUs come from a sysfs file
 #include <algorithm>
 #include <atomic>
 #include <bit>
@@ -133,7 +133,7 @@ TEST(
   EXPECT_EQ(started, process);
 }
 
-#if SCFA_PLATFORM_LINUX // the online CPUs come from a sysfs file
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // the online CPUs come from a sysfs file
 TEST(
   Win32ShimAffinity,
   TheMasksFollowEachOnlineList

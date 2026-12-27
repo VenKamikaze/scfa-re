@@ -16,7 +16,7 @@
 #include "platform/posix/NativePath.h"
 #include "platform/posix/SystemPosix.h"
 
-#if SCFA_PLATFORM_LINUX // mount(2) with tmpfs and MS_BIND, umount2: Linux only
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // mount(2) with tmpfs and MS_BIND, umount2: Linux only
 #include <sys/mount.h>
 #endif
 #include <sys/stat.h>
@@ -60,7 +60,7 @@ namespace
       } else {
         ::unsetenv("XDG_DATA_HOME");
       }
-#if SCFA_PLATFORM_LINUX // mount(2) with tmpfs and MS_BIND, umount2: Linux only
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // mount(2) with tmpfs and MS_BIND, umount2: Linux only
       for (auto& mount : mMounts | std::views::reverse) {
         (void)::umount2(mount.c_str(), MNT_DETACH);
       }
@@ -101,7 +101,7 @@ namespace
       const std::string& target
     )
     {
-#if SCFA_PLATFORM_LINUX // mount(2) with tmpfs and MS_BIND, umount2: Linux only
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // mount(2) with tmpfs and MS_BIND, umount2: Linux only
       fs::create_directories(target);
       const bool bind = !source.empty();
       if (
@@ -610,6 +610,9 @@ namespace
     ANameThatIsNotUtf8MatchesOnlyItself
   )
   {
+#if SCFA_PLATFORM_WASM
+    GTEST_SKIP() << "cannot work here: JavaScript opens the files, and its strings hold no name that is not UTF-8";
+#endif
     if (!KeepsNamesThatAreNotUtf8()) {
       GTEST_SKIP() << "the volume refuses a file name that isn't UTF-8 (APFS: EILSEQ)";
     }

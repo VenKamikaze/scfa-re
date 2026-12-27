@@ -810,7 +810,10 @@ namespace scfa::remote::net
       const auto received = recvmsg(static_cast<SocketHandle>(mSocket), &message, 0);
       IpAddress local = mLocal.address;
       if (received >= 0 && mPacketInfo) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wsign-compare" // musl's CMSG_NXTHDR, in Emscripten
         for (cmsghdr* header = CMSG_FIRSTHDR(&message); header != nullptr; header = CMSG_NXTHDR(&message, header)) {
+#pragma clang diagnostic pop
 #if defined(IPV6_PKTINFO)
           if (header->cmsg_level == IPPROTO_IPV6 && header->cmsg_type == IPV6_PKTINFO) {
             in6_pktinfo info{};

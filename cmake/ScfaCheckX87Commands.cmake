@@ -11,7 +11,7 @@
 # - Each file is compiled once, so the object that is compared is the one the simulation runs.
 # - No file that contains the software's code has an option that may change a stored bit.
 #
-#   cmake -DROOT=<sources> -DBUILD=<build folder> -DPLATFORM=<Apple|Android|Linux> -DARCH=<arm64|x86_64>
+#   cmake -DROOT=<sources> -DBUILD=<build folder> -DPLATFORM=<Apple|Android|Linux|Emscripten> -DARCH=<arm64|x86_64|wasm64>
 #         -DCONFIG=<configuration> -DMULTI_CONFIG=<bool> -P ScfaCheckX87Commands.cmake
 
 include("${CMAKE_CURRENT_LIST_DIR}/ScfaPolicy.cmake" NO_POLICY_SCOPE)
@@ -25,8 +25,6 @@ endif()
 # <option>|<why it is there>
 set(_wanted
   "-fno-math-errno|a square root stays one instruction, without a call for errno"
-  "-falign-functions=64|each routine starts on a cache line"
-  "-falign-loops=32|each loop starts on a fetch boundary"
   "-funroll-loops|the exact model's loops are unrolled"
   "-fvisibility=hidden|calls between the routines stay direct"
   "-fno-stack-protector|no canary is stored and compared in each call"
@@ -41,7 +39,11 @@ endif()
 if(ARCH STREQUAL "arm64")
   list(APPEND _wanted "-mno-outline|no shared instruction sequence becomes a call in a fast path")
 endif()
-if(NOT PLATFORM STREQUAL "Apple")
+if(NOT PLATFORM STREQUAL "Emscripten") # what runs WebAssembly places the code itself
+  list(APPEND _wanted "-falign-functions=64|each routine starts on a cache line"
+    "-falign-loops=32|each loop starts on a fetch boundary")
+endif()
+if(NOT PLATFORM MATCHES "^(Apple|Emscripten)$")
   list(APPEND _wanted "-fno-semantic-interposition|the file's functions can be inlined into each other")
   if(ARCH STREQUAL "x86_64")
     list(APPEND _wanted "-fno-plt|the compiler runtime is called without a jump in between")

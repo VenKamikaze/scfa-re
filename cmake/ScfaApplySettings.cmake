@@ -44,6 +44,8 @@ if(_scfa_state STREQUAL "not built")
 endif()
 if(SCFA_PLATFORM_ANDROID)
   set(SCFA_SETTINGS_COMPILER NDK)
+elseif(SCFA_PLATFORM_WASM)
+  set(SCFA_SETTINGS_COMPILER EMCC)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
   set(SCFA_SETTINGS_COMPILER CLANG_CL)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -103,6 +105,12 @@ if(SCFA_COVERAGE AND NOT SCFA_ARCH_64BIT)
 endif()
 if(SCFA_BOLT_RELOCS AND NOT SCFA_SETTINGS_SYSTEM STREQUAL "LINUX")
   message(FATAL_ERROR "SCFA_BOLT_RELOCS: llvm-bolt is tried on Linux only.")
+endif()
+
+# The rows for WebAssembly go without what these switches ask for, and the build would say nothing.
+if(SCFA_PLATFORM_WASM AND (_scfa_looks_for OR SCFA_THINLTO OR SCFA_PROFILE OR SCFA_PGO_PROFILE OR SCFA_ENABLE_TRACY))
+  message(FATAL_ERROR "WebAssembly has only the modes PLAIN, DEV and DEBUG yet (docs/development/WEBASSEMBLY.md), and this "
+    "is ${SCFA_MODE_USED}.")
 endif()
 
 # Sets <out> to the options that <name>, a row of the processors, needs here.

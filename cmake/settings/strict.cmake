@@ -4,7 +4,8 @@ scfa_setting(warnings compile "the compiler looks for mistakes" FOR ours
   WINDOWS /W3 -Wextra # /Wall is every warning for clang-cl
   LINUX -Wall -Wextra
   MACOS -Wall -Wextra
-  ANDROID -Wall -Wextra)
+  ANDROID -Wall -Wextra
+  WASM -Wall -Wextra)
 
 scfa_setting(warnings-off compile "what the engine cannot follow yet" FOR ours
   # The layout static_asserts use offsetof on types that aren't standard layout. boost 1.34 and the window library
@@ -14,49 +15,57 @@ scfa_setting(warnings-off compile "what the engine cannot follow yet" FOR ours
   LINUX -Wno-invalid-offsetof -Wno-microsoft-unqualified-friend -Wno-deprecated-enum-enum-conversion -Wno-reorder-ctor
   MACOS -Wno-invalid-offsetof -Wno-microsoft-unqualified-friend -Wno-deprecated-enum-enum-conversion -Wno-reorder-ctor
   ANDROID -Wno-invalid-offsetof -Wno-microsoft-unqualified-friend -Wno-deprecated-enum-enum-conversion
-    -Wno-reorder-ctor)
+    -Wno-reorder-ctor
+  WASM -Wno-invalid-offsetof -Wno-microsoft-unqualified-friend -Wno-deprecated-enum-enum-conversion -Wno-reorder-ctor)
 
 scfa_setting(unknown-warnings compile "an option above that an older clang does not know is no fault" FOR ours
   WINDOWS "-- its compiler knows them all"
   LINUX -Wno-unknown-warning-option
   MACOS -Wno-unknown-warning-option
-  ANDROID -Wno-unknown-warning-option)
+  ANDROID -Wno-unknown-warning-option
+  WASM -Wno-unknown-warning-option)
 
 scfa_setting(contraction-again compile "that -ffp-contract follows the floating-point model is meant" FOR engine
   WINDOWS -Wno-overriding-option
   LINUX -Wno-overriding-option
   MACOS -Wno-overriding-option
-  ANDROID -Wno-overriding-option)
+  ANDROID -Wno-overriding-option
+  WASM -Wno-overriding-option)
 
 scfa_setting(warnings-stop compile "a warning stops the build" FOR ours WHEN WARNINGS
   WINDOWS -Werror
   LINUX -Werror
   MACOS -Werror
-  ANDROID -Werror)
+  ANDROID -Werror
+  WASM -Werror)
 scfa_setting(warnings-stop-link link "a warning of the linker stops the build" FOR programs WHEN WARNINGS
   WINDOWS /WX
   LINUX -Wl,--fatal-warnings
   MACOS -Wl,-fatal_warnings
-  ANDROID -Wl,--fatal-warnings)
+  ANDROID -Wl,--fatal-warnings
+  WASM -Wl,--fatal-warnings)
 
 scfa_setting(platform-names compile "a name of a platform that src/platform/PlatformDefines.h does not have is an error"
   FOR ours
   WINDOWS /clang:-Wundef-prefix=SCFA_PLATFORM_ /clang:-Werror=undef-prefix
   LINUX -Wundef-prefix=SCFA_PLATFORM_ -Werror=undef-prefix
   MACOS -Wundef-prefix=SCFA_PLATFORM_ -Werror=undef-prefix
-  ANDROID -Wundef-prefix=SCFA_PLATFORM_ -Werror=undef-prefix)
+  ANDROID -Wundef-prefix=SCFA_PLATFORM_ -Werror=undef-prefix
+  WASM -Wundef-prefix=SCFA_PLATFORM_ -Werror=undef-prefix)
 
 scfa_setting(same-library-twice link "a library that is named twice is one" FOR programs
   WINDOWS "-- lld-link does not mind"
   LINUX "-- lld does not mind"
   MACOS -Wl,-no_warn_duplicate_libraries
-  ANDROID "-- lld does not mind")
+  ANDROID "-- lld does not mind"
+  WASM "-- lld does not mind")
 
 scfa_setting(all-errors link "the linker names every missing symbol, not the first twenty" FOR everything
   WINDOWS /errorlimit:0
   LINUX -Wl,--error-limit=0
   MACOS "-- Apple's linker names them all"
-  ANDROID -Wl,--error-limit=0)
+  ANDROID -Wl,--error-limit=0
+  WASM -Wl,--error-limit=0)
 
 # The table macros cast each handler to the one type of member function that the tables hold, as those of the window
 # library 2.4 did. Everything else keeps the warning.
@@ -70,7 +79,8 @@ scfa_setting(event-tables compile "the casts in the tables of window events are 
   WINDOWS -Wno-cast-function-type-mismatch
   LINUX -Wno-cast-function-type-mismatch
   MACOS -Wno-cast-function-type-mismatch
-  ANDROID -Wno-cast-function-type-mismatch)
+  ANDROID -Wno-cast-function-type-mismatch
+  WASM -Wno-cast-function-type-mismatch)
 
 # FFmpeg is compiled as released. This is what its own sources do: raw demuxers that nobody uses, INT64_MAX as a double,
 # its own deprecated fields, a late declaration, and an enum that is named before it is declared.
@@ -79,7 +89,8 @@ scfa_setting(ffmpeg compile "what FFmpeg's own sources do is not ours to change"
     -Wno-declaration-after-statement -Wno-microsoft-enum-forward-reference
   LINUX -w
   MACOS -w
-  ANDROID -w)
+  ANDROID -w
+  WASM -w)
 
 # On Linux, macOS and Android FFmpeg's own configure builds it (cmake/ScfaPosixClient.cmake). It takes -O3 by itself, and
 # FFmpeg picks its code for newer processors as the game runs. So the rows FOR everything are not for it, and only the

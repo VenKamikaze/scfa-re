@@ -30,8 +30,8 @@ endforeach()
 
 # Not `cmake -E tar --format=zip`: its entries leave their sizes to a data descriptor, which the
 # engine's zip reader skips, as the shipped game's does (tools/fa-lua/pack_zip.cpp).
-if(SCFA_PLATFORM_ANDROID)
-  # An Android build can't run what it builds: the packer is built for the build machine, with its own
+if(SCFA_PLATFORM_ANDROID OR SCFA_PLATFORM_WASM)
+  # An Android build can't run what it builds, and that for WebAssembly only by Node.js: the packer is built for the build machine, with its own
   # compiler, from the same source (tools/fa-lua/CMakeLists.txt). Not CMAKE_CROSSCOMPILING: every
   # toolchain file sets that, the Windows and macOS ones too, whose builds run the packer they build.
   include(ExternalProject)

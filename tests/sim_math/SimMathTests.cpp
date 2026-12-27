@@ -626,6 +626,8 @@ namespace
     return "android-arm64";
 #elif SCFA_PLATFORM_ANDROID && SCFA_ARCH_X64   // Android's own name, as above
     return "android-x64";
+#elif SCFA_PLATFORM_WASM                       // Emscripten's own name, as above
+    return "wasm64";
 #elif SCFA_PLATFORM_LINUX && SCFA_ARCH_X64     // the platform's own name, for its known_*.txt
     return "linux-x64";
 #elif SCFA_PLATFORM_MACOS_ARM64                // the platform's own name, for its known_*.txt

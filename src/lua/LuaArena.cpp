@@ -162,11 +162,16 @@ namespace
 
   void Reserve() noexcept
   {
-#if SCFA_PLATFORM_MACOS // __PAGEZERO covers the low 4 GB: the range lies anywhere, read back with a bias
+#if SCFA_PLATFORM_MACOS || SCFA_PLATFORM_WASM // the range lies anywhere, read back with a bias (LuaArena.h)
     // Every span's offset plus 16 MB reads back from 32 bits (lua::PointerBits).
     for (std::size_t bytes = kMaxReserveBytes; bytes >= kMinReserveBytes && gBase == 0; bytes /= 2u) {
+#if SCFA_PLATFORM_WASM // its mmap would write zeros to the whole range, which takes the memory at once
+      void* const mapped = std::aligned_alloc(kAddressStep, bytes);
+      if (mapped != nullptr) {
+#else
       void* const mapped = ::mmap(nullptr, bytes, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
       if (mapped != MAP_FAILED) {
+#endif
         gBase = reinterpret_cast<std::uintptr_t>(mapped);
         gReserveBytes = bytes;
         lua::gArenaBias = gBase - kAddressStep;
@@ -200,7 +205,7 @@ namespace
   /// lua_ArenaHugePages on Linux, unless SCFA_LUA_HUGEPAGES=0 (read at the first commit).
   [[nodiscard]] bool HugePagesWanted() noexcept
   {
-#if SCFA_PLATFORM_LINUX // transparent huge pages are a Linux feature
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // transparent huge pages are a Linux feature
     static const bool allowed = [] {
       const char* const value = std::getenv(SCFA_ENV("LUA_HUGEPAGES"));
       return value == nullptr || std::strcmp(value, "0") != 0;
@@ -226,16 +231,16 @@ namespace
     const std::size_t chunk = hugePages ? kHugePageCommitBytes : kCommitChunkBytes;
     const std::size_t want = (endBytes + chunk - 1u) / chunk * chunk - gCommittedBytes;
     const std::size_t commit = (want > gReserveBytes - gCommittedBytes) ? gReserveBytes - gCommittedBytes : want;
-    void* const start = reinterpret_cast<void*>(gBase + gCommittedBytes);
+    [[maybe_unused]] void* const start = reinterpret_cast<void*>(gBase + gCommittedBytes);
 #if SCFA_PLATFORM_WINDOWS
     if (::VirtualAlloc(start, commit, MEM_COMMIT, PAGE_READWRITE) == nullptr) {
       return false;
     }
-#else
+#elif !SCFA_PLATFORM_WASM // whose memory has no protection: it is there from the first access on
     if (::mprotect(start, commit, PROT_READ | PROT_WRITE) != 0) {
       return false;
     }
-#if SCFA_PLATFORM_LINUX // MADV_HUGEPAGE is Linux's transparent huge page advice
+#if SCFA_PLATFORM_LINUX   // MADV_HUGEPAGE is Linux's transparent huge page advice
     if (hugePages) {
       (void)::madvise(start, commit, MADV_HUGEPAGE);
     }
@@ -717,7 +722,7 @@ namespace lua
   bool gArenaPrefetch = true;
   bool gArenaHugePages = true;
 
-#if SCFA_PLATFORM_LINUX // the mapped path below
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // the mapped path below
   namespace
   {
     constexpr std::size_t kLargeBufferMin = std::size_t{1} << 20;
@@ -729,7 +734,7 @@ namespace lua
     const std::size_t bytes
   ) noexcept
   {
-#if SCFA_PLATFORM_LINUX // transparent huge pages are a Linux feature
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // transparent huge pages are a Linux feature
     if (bytes >= kLargeBufferMin) {
       const std::size_t mapped = (bytes + kLargeBufferStep - 1u) / kLargeBufferStep * kLargeBufferStep;
       void* const block = ::mmap(nullptr, mapped, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -754,7 +759,7 @@ namespace lua
       return;
     }
     (void)bytes;
-#if SCFA_PLATFORM_LINUX // pairs with the mapping above
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // pairs with the mapping above
     if (bytes >= kLargeBufferMin) {
       (void)::munmap(block, (bytes + kLargeBufferStep - 1u) / kLargeBufferStep * kLargeBufferStep);
       return;

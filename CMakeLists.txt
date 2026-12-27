@@ -47,8 +47,9 @@ scfa_choose_mode()
 # Engine addition (dedicated-server plan WPL.2): the Linux and macOS builds, chosen by their
 # toolchain files (cmake/toolchains/linux-clang-*.cmake, macos-clang-*.cmake, read by project())
 # and described in cmake/ScfaPosix.cmake. The Android toolchains (cmake/toolchains/android-*.cmake)
-# build the Linux project against bionic. Nothing below this block runs for them.
-if(CMAKE_TOOLCHAIN_FILE MATCHES "/((linux|macos)-clang|android)-[^/]*\\.cmake$")
+# build the Linux project against bionic, and wasm-emscripten.cmake builds it for WebAssembly. Nothing below this block
+# runs for them.
+if(CMAKE_TOOLCHAIN_FILE MATCHES "/((linux|macos)-clang|android|wasm)-[^/]*\\.cmake$")
   project(scfa_engine LANGUAGES C CXX)
   include(cmake/ScfaPlatform.cmake)
   include(cmake/ScfaPosix.cmake)

@@ -143,6 +143,7 @@ Folder: [`development/`](development/). Getting a build, how the engine is put t
 | [PR replay check](development/PR_REPLAY_CHECK.md) | `PR_REPLAY_CHECK.md` | The replays to play before a pull request that can change the simulation, and how to read the result. <sub>guide</sub> |
 | [Retail replay parity](development/RETAIL_REPLAY_PARITY.md) | `RETAIL_REPLAY_PARITY.md` | How replays are checked bit for bit against the original game, and the latest results. <sub>report</sub> |
 | [x87 math](development/X87_MATH.md) | `X87_MATH.md` | How the simulation gets an Intel x87 unit's exact results on every processor, and how that is proved. <sub>design</sub> |
+| [WebAssembly](development/WEBASSEMBLY.md) | `WEBASSEMBLY.md` | Building the simulation and headless for WebAssembly, running them under Node.js, and what works there. <sub>guide</sub> |
 
 ## Project rules
 

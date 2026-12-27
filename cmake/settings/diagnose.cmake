@@ -5,33 +5,38 @@ scfa_setting(crash-names link "a crash report can name functions" FOR everything
   WINDOWS /DEBUG # writes the .pdb beside the program
   LINUX "-- the names are in the program"
   MACOS "-- the names are in the program"
-  ANDROID "-- the names are in the library, until the app's build takes them out")
+  ANDROID "-- the names are in the library, until the app's build takes them out"
+  WASM "-- the engine that runs it names functions, as the program keeps them")
 
 scfa_setting(line-tables compile "names files and lines, enough for a report, and no variables" FOR everything
   WHEN LINE_TABLES
   WINDOWS -gline-tables-only # in the .obj, from which the linker makes the .pdb (crash-names)
   LINUX -gline-tables-only
   MACOS -gline-tables-only
-  ANDROID -gline-tables-only)
+  ANDROID -gline-tables-only
+  WASM -gline-tables-only)
 
 # In each optimized build, whatever the others get. The code is the same byte for byte.
 scfa_setting(x87-lines compile "a profiler tells apart the kernels that are inlined into a routine of the software x87" FOR x87 WHEN OPTIMIZED
   WINDOWS "-- it computes on the x87 unit (https://github.com/Draiget/scfa-re/blob/master/docs/development/X87_MATH.md#compiler-settings)"
   LINUX -gline-tables-only
   MACOS -gline-tables-only
-  ANDROID -gline-tables-only)
+  ANDROID -gline-tables-only
+  WASM -gline-tables-only)
 
 scfa_setting(address compile "stops at memory that is not the program's" FOR everything WHEN ASAN
   WINDOWS -fsanitize=address /clang:-fno-omit-frame-pointer /clang:-fno-optimize-sibling-calls
   LINUX -fsanitize=address -fno-omit-frame-pointer -fno-optimize-sibling-calls
   MACOS -fsanitize=address -fno-omit-frame-pointer -fno-optimize-sibling-calls
-  ANDROID -fsanitize=address -fno-omit-frame-pointer -fno-optimize-sibling-calls)
+  ANDROID -fsanitize=address -fno-omit-frame-pointer -fno-optimize-sibling-calls
+  WASM "-- no build for WebAssembly looks for faults yet: scfa test does it on Linux")
 # lld-link gets the runtime by name (cmake/ScfaAddressSanitizer.cmake), and names lines from the .pdb.
 scfa_setting(address-link link "the same" FOR everything WHEN ASAN
   WINDOWS /DEBUG /INCREMENTAL:NO
   LINUX -fsanitize=address
   MACOS -fsanitize=address
-  ANDROID -fsanitize=address)
+  ANDROID -fsanitize=address
+  WASM "-- no build for WebAssembly looks for faults yet: scfa test does it on Linux")
 
 # On Windows AddressSanitizer leaves the heap functions of the system alone, and the engine takes its blocks there:
 # without this row no fault in one of them would be seen, and the tests would pass.
@@ -40,7 +45,8 @@ scfa_setting(engine-blocks compile "the engine takes its blocks from malloc, whi
   WINDOWS /DSCFA_BLOCKS_FROM_MALLOC
   LINUX "-- HeapAlloc is malloc there (src/platform/posix/Win32Shim.cpp)"
   MACOS "-- as on Linux"
-  ANDROID "-- as on Linux")
+  ANDROID "-- as on Linux"
+  WASM "-- no build for WebAssembly looks for faults yet: scfa test does it on Linux")
 
 # A function's locals can lie in memory that AddressSanitizer keeps after the return, so that a pointer to one is found.
 # With clang on Windows this code breaks C++ exceptions: a caught one is reported though nothing is wrong with it, and one
@@ -52,44 +58,51 @@ scfa_setting(address-returned compile "leaves exceptions whole under AddressSani
   WINDOWS -fsanitize-address-use-after-return=never
   LINUX "-- exceptions work with the check, and its preset switches it on"
   MACOS "-- as on Linux"
-  ANDROID "-- as on Linux, and no preset runs the tests there")
+  ANDROID "-- as on Linux, and no preset runs the tests there"
+  WASM "-- no build for WebAssembly looks for faults yet: scfa test does it on Linux")
 
 scfa_setting(address-known compile "passes over the known faults that memory-ignored.txt names" FOR everything WHEN ASAN
   WINDOWS "-- the known one is in the order of the initializers, at which AddressSanitizer looks on Linux only"
   LINUX -fsanitize-ignorelist=<source>/cmake/settings/memory-ignored.txt
   MACOS "-- the known one is in the order of the initializers, at which AddressSanitizer looks on Linux only"
-  ANDROID "-- as on macOS")
+  ANDROID "-- as on macOS"
+  WASM "-- no build for WebAssembly looks for faults yet: scfa test does it on Linux")
 
 scfa_setting(races compile "reports two threads that touch the same memory without order" FOR everything WHEN TSAN
   WINDOWS "-- clang-cl has no ThreadSanitizer"
   LINUX -fsanitize=thread -fno-omit-frame-pointer
   MACOS -fsanitize=thread -fno-omit-frame-pointer
-  ANDROID -fsanitize=thread -fno-omit-frame-pointer)
+  ANDROID -fsanitize=thread -fno-omit-frame-pointer
+  WASM "-- no build for WebAssembly looks for faults yet: scfa test does it on Linux")
 scfa_setting(races-link link "the same" FOR everything WHEN TSAN
   WINDOWS "-- as above"
   LINUX -fsanitize=thread
   MACOS -fsanitize=thread
-  ANDROID -fsanitize=thread)
+  ANDROID -fsanitize=thread
+  WASM "-- no build for WebAssembly looks for faults yet: scfa test does it on Linux")
 
 # A definition and no option, so that a game for people has none of it: src/moho/sim/SimWorkerOrder.h.
 scfa_setting(order-check compile "the sim's parallel phases can run their pieces in another order" FOR engine WHEN ORDER_CHECK
   WINDOWS /DSCFA_WORKER_ORDER_CHECK
   LINUX -DSCFA_WORKER_ORDER_CHECK
   MACOS -DSCFA_WORKER_ORDER_CHECK
-  ANDROID -DSCFA_WORKER_ORDER_CHECK)
+  ANDROID -DSCFA_WORKER_ORDER_CHECK
+  WASM -DSCFA_WORKER_ORDER_CHECK)
 
 scfa_setting(coverage compile "counts which lines the tests reach" FOR everything WHEN LINE_COUNTS
   WINDOWS -fprofile-instr-generate -fcoverage-mapping
   LINUX -fprofile-instr-generate -fcoverage-mapping
   MACOS -fprofile-instr-generate -fcoverage-mapping
-  ANDROID -fprofile-instr-generate -fcoverage-mapping)
+  ANDROID -fprofile-instr-generate -fcoverage-mapping
+  WASM "-- no build for WebAssembly looks for faults yet: scfa test does it on Linux")
 # On Windows the linker keeps functions that nothing calls: their records sit in sections of their own, and a record
 # without its function makes llvm-cov refuse the program.
 scfa_setting(coverage-link link "the same" FOR everything WHEN LINE_COUNTS
   WINDOWS /INCLUDE:__llvm_profile_runtime /OPT:NOREF /OPT:NOICF
   LINUX -fprofile-instr-generate
   MACOS -fprofile-instr-generate
-  ANDROID -fprofile-instr-generate)
+  ANDROID -fprofile-instr-generate
+  WASM "-- no build for WebAssembly looks for faults yet: scfa test does it on Linux")
 
 # For tests/replay_sets (tools/retail-recorder/README.md): no inlining and no folding, so each function has its own
 # entry, and 8 bytes of nops there for the recorder's hook. -finstrument-functions (src/headless/CallHashHooks.cpp) keeps
@@ -99,15 +112,18 @@ scfa_setting(call-hash compile "each function has its own entry and reports its 
   WINDOWS /Ob0 /clang:-fpatchable-function-entry=8 /clang:-finstrument-functions
   LINUX "-- compared with the shipped game, which is a Windows program"
   MACOS "-- as Linux"
-  ANDROID "-- as Linux")
+  ANDROID "-- as Linux"
+  WASM "-- as Linux")
 scfa_setting(call-hash-link link "the same" FOR everything WHEN CALL_HASH
   WINDOWS /OPT:NOICF
   LINUX "-- as above"
   MACOS "-- as above"
-  ANDROID "-- as above")
+  ANDROID "-- as above"
+  WASM "-- as above")
 
 scfa_setting(relocations link "keeps what llvm-bolt needs, for a trial" FOR everything WHEN BOLT
   WINDOWS "-- llvm-bolt takes ELF programs only"
   LINUX -Wl,--emit-relocs
   MACOS "-- llvm-bolt takes ELF programs only"
-  ANDROID "-- nobody tried it")
+  ANDROID "-- nobody tried it"
+  WASM "-- llvm-bolt takes ELF programs only")

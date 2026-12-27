@@ -15,6 +15,11 @@
 # difffuzz dump (scfa_math_dump), which reads x86's cpuid.
 #
 #   cmake --preset android-arm64-release && cmake --build --preset android-arm64-release
+#
+# cmake/toolchains/wasm-emscripten.cmake builds the Linux project for WebAssembly, to run under Node.js: headless and the
+# tests that its build preset names (docs/development/WEBASSEMBLY.md).
+#
+#   cmake --preset wasm-emscripten-plain && cmake --build --preset wasm-emscripten-plain
 
 # The game starts only from inside itself: `/gpgnet` on the real command line is refused (moho/misc/StartupHelpers.cpp).
 # Test builds for the multiplayer test rigs turn it on.
@@ -25,7 +30,7 @@ if(SCFA_EXTERNAL_LAUNCH_LINK)
 endif()
 
 if(NOT SCFA_PLATFORM_POSIX)
-  message(FATAL_ERROR "cmake/ScfaPosix.cmake needs a Linux, macOS or Android toolchain (cmake/toolchains/linux-clang-x64.cmake, macos-clang-arm64.cmake, android-*.cmake).")
+  message(FATAL_ERROR "cmake/ScfaPosix.cmake needs a Linux, macOS, Android or WebAssembly toolchain (cmake/toolchains/linux-clang-x64.cmake, macos-clang-arm64.cmake, android-*.cmake, wasm-emscripten.cmake).")
 endif()
 if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Apple)?Clang$" OR NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU")
   message(FATAL_ERROR "The POSIX build expects clang with the GNU driver: use a linux-clang-*, macos-clang-* or android-* preset.")
@@ -66,8 +71,8 @@ include(ScfaCompilerCache) # after them: it lets the compiler open the profile t
 include(ScfaCodegen)
 include(ScfaMemoryFunctions)
 # Not for Android, which counts as Linux here: its NDK brings a library of its own, for the phone's processor, and nobody
-# has stripped that one.
-if(SCFA_PLATFORM_LINUX AND NOT SCFA_PLATFORM_ANDROID)
+# has stripped that one. Not for WebAssembly either: Emscripten brings its own.
+if(SCFA_PLATFORM_LINUX AND NOT SCFA_PLATFORM_ANDROID AND NOT SCFA_PLATFORM_WASM)
   include(ScfaLinuxLibcxx)
 endif()
 
@@ -106,7 +111,10 @@ add_test(NAME linux_toolchain COMMAND scfa-linux-toolchain-check)
 # and only in a build without the client, which then leaves scfa_online out.
 option(SCFA_FETCH_DEPENDENCIES "Fetch and patch dependencies/ at configure time" ON)
 if(SCFA_FETCH_DEPENDENCIES)
-  set(SCFA_DEPENDENCIES_ONLY zlib monocypher zstd googletest mbedtls libplum)
+  set(SCFA_DEPENDENCIES_ONLY zlib monocypher zstd googletest)
+  if(NOT SCFA_PLATFORM_WASM) # scfa_online is left out there
+    list(APPEND SCFA_DEPENDENCIES_ONLY mbedtls libplum)
+  endif()
   include(ScfaDependencies)
 endif()
 # zlib, with the Windows builds' source list.
@@ -225,6 +233,8 @@ if(SCFA_PLATFORM_MACOS)
   scfa_build_info(scfa_sim ${SCFA_TARGET_ARCH}-macos)
 elseif(SCFA_PLATFORM_ANDROID)
   scfa_build_info(scfa_sim ${SCFA_TARGET_ARCH}-android)
+elseif(SCFA_PLATFORM_WASM)
+  scfa_build_info(scfa_sim wasm64)
 else()
   scfa_build_info(scfa_sim ${SCFA_TARGET_ARCH}-linux)
 endif()
@@ -244,8 +254,8 @@ endif()
 # platform::net (src/platform/Net.h) on BSD sockets, for moho/net's lockstep transport (issue #259).
 target_sources(scfa_sim PRIVATE "${PROJECT_SOURCE_DIR}/src/platform/posix/NetPosix.cpp")
 # Android's stack walks for the diagnostics below: bionic declares backtrace(3) from API level 33
-# only (platform/posix/Backtrace.h).
-if(SCFA_PLATFORM_ANDROID)
+# only (platform/posix/Backtrace.h). WebAssembly has JavaScript's.
+if(SCFA_PLATFORM_ANDROID OR SCFA_PLATFORM_WASM)
   target_sources(scfa_sim PRIVATE "${PROJECT_SOURCE_DIR}/src/platform/posix/Backtrace.cpp")
 endif()
 # The crash diagnostics' headers on POSIX (plan WPL.5).
@@ -264,7 +274,8 @@ target_sources(scfa_sim PRIVATE
 # The wrapper also starts a thread with the process's CPUs rather than its creator's, on every
 # architecture of Linux and Android: https://github.com/Draiget/scfa-re/issues/633
 target_sources(scfa_sim PRIVATE "${PROJECT_SOURCE_DIR}/src/platform/posix/FpEnvPosix.cpp")
-if(NOT SCFA_PLATFORM_MACOS)
+# WebAssembly has neither floating-point control registers nor CPUs that a thread could take.
+if(NOT SCFA_PLATFORM_MACOS AND NOT SCFA_PLATFORM_WASM)
   target_link_options(scfa_sim_settings INTERFACE "-Wl,--wrap=pthread_create")
 endif()
 
@@ -313,7 +324,10 @@ endif()
 # build, built only for what asks for it (scfa_online_tests, scfa_online_probe, and the client once it links them).
 # Without the Mbed TLS download (SCFA_FETCH_DEPENDENCIES=OFF, or no network) a build without the client leaves them out;
 # the client links scfa_online, so there cmake/deps/mbedtls stops with what to fetch.
-if(TARGET scfa_mbedtls OR EXISTS "${SCFA_DEPENDENCIES_DIR}/mbedtls/library/ssl_tls.c" OR SCFA_POSIX_CLIENT
+# A browser gives no program a TCP socket of its own, which all of it is built on.
+if(SCFA_PLATFORM_WASM)
+  message(STATUS "scfa_online: left out, WebAssembly has no TCP sockets")
+elseif(TARGET scfa_mbedtls OR EXISTS "${SCFA_DEPENDENCIES_DIR}/mbedtls/library/ssl_tls.c" OR SCFA_POSIX_CLIENT
    OR SCFA_LINUX_CLIENT)
   if(NOT TARGET scfa_mbedtls)
     add_subdirectory("${PROJECT_SOURCE_DIR}/cmake/deps/mbedtls" "${CMAKE_BINARY_DIR}/deps/mbedtls" EXCLUDE_FROM_ALL)
@@ -370,6 +384,8 @@ if(SCFA_PLATFORM_MACOS)
   set(_scfa_sim_math_known "${PROJECT_SOURCE_DIR}/tests/sim_math/known_macos-${SCFA_TARGET_ARCH}.txt")
 elseif(SCFA_PLATFORM_ANDROID)
   set(_scfa_sim_math_known "${PROJECT_SOURCE_DIR}/tests/sim_math/known_android-${SCFA_TARGET_ARCH}.txt")
+elseif(SCFA_PLATFORM_WASM)
+  set(_scfa_sim_math_known "${PROJECT_SOURCE_DIR}/tests/sim_math/known_wasm64.txt")
 else()
   set(_scfa_sim_math_known "${PROJECT_SOURCE_DIR}/tests/sim_math/known_linux-${SCFA_TARGET_ARCH}.txt")
 endif()
@@ -390,7 +406,7 @@ if(NOT SCFA_PLATFORM_ANDROID OR CMAKE_CROSSCOMPILING_EMULATOR)
     COMMENT "Checking the simulation's arithmetic against tests/sim_math/golden.txt"
     VERBATIM)
 endif()
-add_test(NAME sim_math COMMAND "$<TARGET_FILE:scfa_sim_math_tests>" ${_scfa_sim_math_args})
+add_test(NAME sim_math COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "$<TARGET_FILE:scfa_sim_math_tests>" ${_scfa_sim_math_args})
 
 # --- scfa_math_types_tests --------------------------------------------------------------
 # The C library's transcendental cases are compared on Windows x64 only.
@@ -403,7 +419,7 @@ if(NOT SCFA_PLATFORM_ANDROID OR CMAKE_CROSSCOMPILING_EMULATOR)
     COMMENT "Checking the geometry types against tests/math_types/golden.txt"
     VERBATIM)
 endif()
-add_test(NAME math_types COMMAND "$<TARGET_FILE:scfa_math_types_tests>" "${_scfa_math_types_golden}")
+add_test(NAME math_types COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "$<TARGET_FILE:scfa_math_types_tests>" "${_scfa_math_types_golden}")
 
 # --- scfa_math_dump (plan WPR.21) --------------------------------------------------------
 # The difffuzz targets on every scfa_sim object, as Windows builds them on scfa_engine.
@@ -680,6 +696,7 @@ add_test(NAME net_tcp_stream COMMAND scfa_tcp_stream_tests)
 # The Win32 shim's handles when one thread closes what another still uses, its shell folders and
 # its shell deletes (Windows' behaviour).
 add_executable(scfa_win32_shim_tests EXCLUDE_FROM_ALL "${PROJECT_SOURCE_DIR}/tests/linux/Win32ShimHandleTests.cpp"
+  "${PROJECT_SOURCE_DIR}/tests/linux/Win32ShimFindTests.cpp"
   "${PROJECT_SOURCE_DIR}/tests/linux/Win32ShimFolderTests.cpp"
   "${PROJECT_SOURCE_DIR}/tests/linux/Win32ShimFileOperationTests.cpp"
   # File times before 1970 (issue #620).
@@ -794,6 +811,9 @@ scfa_need_math_check(scfa_sim_libm_gate ${_scfa_programs})
 if(NOT SCFA_ARCH_X87 OR SCFA_SOFT_X87)
   set(_scfa_x87_soft_calls "__float(un)?tidf|__u?(div|mod)ti3|bzero|mem(cpy|set|move)")
   string(APPEND _scfa_x87_soft_calls "|_GLOBAL_OFFSET_TABLE_|__stack_chk_(fail|guard)|__(asan|tsan|ubsan|llvm)_.*")
+  if(SCFA_PLATFORM_WASM) # 128-bit products and shifts are calls there too, and the pointer to the stack is a symbol
+    string(APPEND _scfa_x87_soft_calls "|__multi3|__(ashl|ashr|lshr)ti3|__stack_pointer")
+  endif()
   # Unoptimized code still refers to the exception runtime, though nothing in the files throws, and macOS probes the stack
   # for its larger frames.
   string(APPEND _scfa_x87_soft_calls

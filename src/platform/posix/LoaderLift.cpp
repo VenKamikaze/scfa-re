@@ -47,7 +47,15 @@ namespace
     }
   };
 
-#if !SCFA_PLATFORM_MACOS // scheduling policies
+#if SCFA_PLATFORM_WASM // all threads are equal there, so none is ever lowered
+  bool SetPolicy(
+    pid_t,
+    int
+  )
+  {
+    return true;
+  }
+#elif !SCFA_PLATFORM_MACOS // scheduling policies
   bool SetPolicy(
     const pid_t thread,
     const int policy
@@ -89,7 +97,7 @@ platform::LoaderLift::LoaderLift(
 #else
   ++mLoader->waiting;
   // The first to wait asks, and so do the next ones while the system refuses.
-  if (!mLoader->batch && ::sched_getscheduler(mLoader->thread) == SCHED_BATCH) {
+  if (!SCFA_PLATFORM_WASM && !mLoader->batch && ::sched_getscheduler(mLoader->thread) == SCHED_BATCH) {
     mLoader->batch = SetPolicy(mLoader->thread, SCHED_OTHER);
   }
 #endif

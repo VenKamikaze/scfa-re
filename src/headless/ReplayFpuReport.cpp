@@ -9,6 +9,8 @@
 #include <string>
 
 #include <mach/mach.h>
+#elif SCFA_PLATFORM_WASM
+#include <string>
 #elif SCFA_PLATFORM_LINUX // real-time signals, tgkill, /proc/self/task
 #include <atomic>
 #include <cstdlib>
@@ -41,7 +43,18 @@
 // (Android) the FPCR in the frame's FPSIMD record; macOS suspends each thread through Mach and
 // reads its FPCR from the thread's NEON state, as Windows reads its context.
 
-#if SCFA_PLATFORM_LINUX // real-time signals, tgkill, /proc/self/task
+#if SCFA_PLATFORM_WASM // no processor's registers can be seen from inside
+namespace scfa::headless
+{
+  std::string ReportThreadFloatingPointState(
+    int,
+    int
+  )
+  {
+    return "WebAssembly has no floating-point control registers: it always rounds to nearest and keeps denormals\n";
+  }
+} // namespace scfa::headless
+#elif SCFA_PLATFORM_LINUX // real-time signals, tgkill, /proc/self/task
 namespace scfa::headless
 {
   namespace

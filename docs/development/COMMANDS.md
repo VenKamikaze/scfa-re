@@ -172,25 +172,25 @@ A pull request is code that nobody has reviewed. Building it runs it already, wi
 
 Each command and each cache, for each system and processor that the engine is built for. The pairs come from [`support.cmake`](../../cmake/settings/support.cmake). Where one does without, the reason stands here.
 
-| | Windows x64 | Linux x64 | macOS ARM64 | Windows x86 (legacy) | Android ARM64 | Android x64 |
-|---|---|---|---|---|---|---|
-| `build`, `check`, `clean`, `clean all`, `clean cache`, `clean unused`, `test coverage`, `debug`, `format`, `health`, `hooks`, `path`, `perf`, `play`, `profile`, `test`, `test replays`, `test scripts`, `update`, `fetch` | yes | yes | yes | - | - | - |
-| `package` | yes | yes | yes | yes | yes | - |
-| `test memory` | yes | yes | yes | - | - | - |
-| `test races` | yes | yes | yes | - | - | - |
-| compiler cache | yes | yes | yes | - | - | - |
-| compiler cache of `test coverage` | no: the build leaves it out, as on the other systems ([where](../../cmake/ScfaCompilerCacheWindows.cmake)) | no: clang would count the lines of the text that the cache gives it, not those of the source ([Compiler cache](../reference/SWITCHES.md#compiler-cache)) | no: as Linux x64 | - | - | - |
-| compiler cache of `profile` | no: a recorded profile names each source by its whole path there ([why](../../cmake/ScfaPgoNames.cmake)) | yes | yes | - | - | - |
-| linker cache | yes | yes | yes | - | - | - |
-| downloads | yes | yes | yes | yes | yes | yes |
-| interface pictures | yes | yes | yes | yes | yes | yes |
-| recorded profile | yes | yes | yes | - | - | - |
-| saved points | yes | yes | yes | - | - | - |
-| FFmpeg | no: there it is compiled with the engine, and comes from the compiler cache ([the movies](../graphics/SCFA_SFD_COMPATIBILITY.md)) | yes | yes | no: as Windows x64 | no: only packages are built for Android, each in a folder of its own ([where](../../cmake/ScfaPosixClient.cmake)) | no: as Android ARM64 |
-| DXC | no: Microsoft's release is downloaded ([its entry](../../cmake/ScfaDependencies.cmake)) | no: as Windows x64 | yes | no: as Windows x64 | no: only packages are built for Android, each in a folder of its own ([where](../../cmake/ScfaPosixClient.cmake)) | no: as Android ARM64 |
-| configure checks | no: only Apple's SDK is one version of all that a check reads ([why](../../cmake/ScfaKnownChecks.cmake)) | no: as Windows x64 | yes | no: as Windows x64 | no: as Windows x64 | no: as Windows x64 |
+| | Windows x64 | Linux x64 | macOS ARM64 | Windows x86 (legacy) | Android ARM64 | Android x64 | WASM WASM64 |
+|---|---|---|---|---|---|---|---|
+| `build`, `check`, `clean`, `clean all`, `clean cache`, `clean unused`, `test coverage`, `debug`, `format`, `health`, `hooks`, `path`, `perf`, `play`, `profile`, `test`, `test replays`, `test scripts`, `update`, `fetch` | yes | yes | yes | - | - | - | - |
+| `package` | yes | yes | yes | yes | yes | - | - |
+| `test memory` | yes | yes | yes | - | - | - | - |
+| `test races` | yes | yes | yes | - | - | - | - |
+| compiler cache | yes | yes | yes | - | - | - | - |
+| compiler cache of `test coverage` | no: the build leaves it out, as on the other systems ([where](../../cmake/ScfaCompilerCacheWindows.cmake)) | no: clang would count the lines of the text that the cache gives it, not those of the source ([Compiler cache](../reference/SWITCHES.md#compiler-cache)) | no: as Linux x64 | - | - | - | - |
+| compiler cache of `profile` | no: a recorded profile names each source by its whole path there ([why](../../cmake/ScfaPgoNames.cmake)) | yes | yes | - | - | - | - |
+| linker cache | yes | yes | yes | - | - | - | - |
+| downloads | yes | yes | yes | yes | yes | yes | yes |
+| interface pictures | yes | yes | yes | yes | yes | yes | yes |
+| recorded profile | yes | yes | yes | - | - | - | - |
+| saved points | yes | yes | yes | - | - | - | - |
+| FFmpeg | no: there it is compiled with the engine, and comes from the compiler cache ([the movies](../graphics/SCFA_SFD_COMPATIBILITY.md)) | yes | yes | no: as Windows x64 | no: only packages are built for Android, each in a folder of its own ([where](../../cmake/ScfaPosixClient.cmake)) | no: as Android ARM64 | no: only the client has movies, and it is not built there ([what is](WEBASSEMBLY.md#not-there-yet)) |
+| DXC | no: Microsoft's release is downloaded ([its entry](../../cmake/ScfaDependencies.cmake)) | no: as Windows x64 | yes | no: as Windows x64 | no: only packages are built for Android, each in a folder of its own ([where](../../cmake/ScfaPosixClient.cmake)) | no: as Android ARM64 | no: only the client has shaders, and it is not built there ([what is](WEBASSEMBLY.md#not-there-yet)) |
+| configure checks | no: only Apple's SDK is one version of all that a check reads ([why](../../cmake/ScfaKnownChecks.cmake)) | no: as Windows x64 | yes | no: as Windows x64 | no: as Windows x64 | no: as Windows x64 | no: as Windows x64 |
 
-- **`-`:** the commands build for the computer that you work on, and none but `package` builds for another pair. Android x64 is for emulators. `build.ps1` builds Windows x86, and [README.md](../../README.md#android) says how Android is built.
+- **`-`:** the commands build for the computer that you work on, and none but `package` builds for another pair. Android x64 is for emulators. `build.ps1` builds Windows x86, [README.md](../../README.md#android) says how Android is built, and [WebAssembly](WEBASSEMBLY.md) how that is.
 - **`test memory` on Windows** does not look at the order in which objects are made before `main`: LLVM's own [test of that](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.7/compiler-rt/test/asan/TestCases/initialization-bug.cpp#L1-L9) is expected to fail there. Linux does. Nor does it say that a block from `new` was given back with `free`: LLVM has [that check off](https://github.com/llvm/llvm-project/blob/llvmorg-22.1.7/compiler-rt/lib/asan/asan_flags.inc) there. Nor does it see a local that is used after its function has returned, or a read past a local whose function was running when an exception was thrown further down: with clang on Windows [the code that keeps watch over both breaks C++ exceptions](https://github.com/llvm/llvm-project/issues/215376), so it is left out there. Linux and macOS see both. Faults in the unused part of a `std::vector` or `std::string` are seen when Visual Studio has its component "C++ AddressSanitizer"; without it the command says so.
 - **`test races` on Windows** tests the build of Linux: [below](#test-races-on-windows).
 - **Legacy:** built, tested and released like the others, without processor levels of its own.
@@ -205,6 +205,13 @@ Each command and each cache, for each system and processor that the engine is bu
 | Linux x86 | no distribution that has the libraries of the client is 32-bit any more |
 | macOS x86 | no macOS since 10.15 runs a 32-bit program |
 | Android x86 | the 32-bit libraries of the NDK are not tried |
+| Windows WASM64 | only WebAssembly has it |
+| Linux WASM64 | only WebAssembly has it |
+| macOS WASM64 | only WebAssembly has it |
+| Android WASM64 | only WebAssembly has it |
+| WASM x86 | it is no processor of WebAssembly |
+| WASM x64 | it is no processor of WebAssembly |
+| WASM ARM64 | it is no processor of WebAssembly |
 
 - Guard: `CommandRules.EachSystemHasItOrAReason` takes the pairs from `support.cmake`, and what each has from the files of the commands and systems, the presets of every way to build and the build itself, and compares them with these tables. A `no` needs a link that shows its reason, and what somebody adds to the shared cache needs a row. `CommandRules.NoCommandAsksForTheSystem` keeps the commands from leaving out a system where the table cannot see it.
 - To change it: give the system what it lacks, or `SCFA_NOT_HERE_<command>` in `cmake/launch/systems/<system>.cmake` with the reason, and then the cell here. A new pair starts with its row in `support.cmake`.
@@ -516,7 +523,7 @@ Each rule prints what breaks without it. `ScriptRules.TheGuidesNameEachRule` fai
 | `OptimizeRules.NoSourceChangesHowNumbersAreRounded` | a pragma such as `STDC FP_CONTRACT ON` overrules [the options](../rules/no-compiler-option-may-change-simulation-results.md) in its file, and players on ARM64 leave the others' game |
 | `OptimizeRules.EachX87BlockNamesTheRegisters` | an x87 block of the 32-bit engine is written with `SCFA_X87` ([`X87Block.h`](../../src/legacy/math/X87Block.h)): without it a player on a Mac with Apple silicon [can compute another value](RETAIL_REPLAY_PARITY.md) than the others |
 | `X87Registers.OfTheWrongShotAreFound`, `AreFoundInEachKindOfRead`, `AreFoundInThePartThatWasNotWritten`, `AreFoundAfterEachCalculation`, `AreRightOnceWritten`, `AreNotAskedForAfterOtherInstructions`, `AreNotFollowedOverAJump`, `OfATextThatIsNoDisassemblyAreNotRead` | each link of the 32-bit game and of headless [looks at the finished program](../../cmake/ScfaX87Registers.cmake) for the same fault, as only the linker decides what is inlined where. These keep [its reader](../../tools/x87-registers/X87Registers.h) from passing a program that has the fault |
-| `MathCalls.TheNamesOfTheLibrary`, `AFunctionHasOneNameOnEachSystem`, `OfAMachOObject`, `OfAnElfObjectWithAProfile` | a build stops when the simulation calls the system's `sin` and the like, as [the players would leave each other's game](X87_MATH.md#how-the-gates-run). These keep [its reader](../../cmake/gates/MathCalls.h) from missing a call, or taking a reviewed one for a new one, on one of the systems |
+| `MathCalls.TheNamesOfTheLibrary`, `AFunctionHasOneNameOnEachSystem`, `OfAMachOObject`, `OfAnElfObjectWithAProfile`, `OfAWebAssemblyObject` | a build stops when the simulation calls the system's `sin` and the like, as [the players would leave each other's game](X87_MATH.md#how-the-gates-run). These keep [its reader](../../cmake/gates/MathCalls.h) from missing a call, or taking a reviewed one for a new one, on one of the systems |
 | `X87Includes.StayInTheirLayers`, `EachSourceIsReadAndNoneMayBeMissing` | a source that includes the software x87 past `X87Math.h` compiles it [with options of its own](X87_MATH.md#compiler-settings), so its results can be others. [This check](../../cmake/gates/X87Includes.h) of each source stops the build |
 | `CheckRules.TheCheckOfThePresetsDeletesItsOwnFolderAlone` | the check of the presets deletes folders in a place where others may lie, and its logs are all that tells why it failed |
 | `OptimizeRules.TheNativeCasesHaveTheirNames` | in the memory job only the launch tests that run code of their own program are started, by name: a renamed one would no longer run there, and the job would stay green |

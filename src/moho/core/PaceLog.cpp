@@ -16,7 +16,7 @@
 
 #include "platform/PlatformDefines.h"
 
-#if SCFA_PLATFORM_LINUX // the kernel counts how long each thread ran and waited
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // the kernel counts how long each thread ran and waited
 #include <fstream>
 #include <optional>
 #include <utility>
@@ -74,7 +74,7 @@ namespace moho
       return text;
     }
 
-#if SCFA_PLATFORM_LINUX // see above
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // see above
     struct SThreadTime
     {
       double mRan = 0.0;    // seconds
@@ -148,7 +148,7 @@ namespace moho
       sFrames.clear();
       sBeats.clear();
       sSeconds = 0;
-#if SCFA_PLATFORM_LINUX // see above
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // see above
       sFramesOnCpu = {};
       sMeasuredSimThread = 0;
       if (inMatch) {
@@ -157,7 +157,7 @@ namespace moho
 #endif
       const std::lock_guard<std::mutex> lock(sTicksMutex);
       sTicks.clear();
-#if SCFA_PLATFORM_LINUX // see above
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // see above
       sSimThread.store(0, std::memory_order_relaxed);
 #endif
       sRecording.store(inMatch, std::memory_order_relaxed);
@@ -167,7 +167,7 @@ namespace moho
     }
     sFrames.push_back(seconds * 1000.0f);
     sSeconds += seconds;
-#if SCFA_PLATFORM_LINUX // read scheduler counters only on the main thread
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // read scheduler counters only on the main thread
     const auto cpu = platform::posix::CurrentProcessorNumber();
     if (cpu < sFramesOnCpu.size()) {
       ++sFramesOnCpu[cpu];
@@ -189,7 +189,7 @@ namespace moho
     }
     std::string line =
       "frames " + Summary(sFrames) + "; sync beats " + Summary(sBeats) + "; sim ticks " + Summary(ticks);
-#if SCFA_PLATFORM_LINUX // see above
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // see above
     line += Threads();
     sFramesOnCpu = {};
 #endif
@@ -225,7 +225,7 @@ namespace moho
       return;
     }
     sTicks.push_back(milliseconds);
-#if SCFA_PLATFORM_LINUX // see above
+#if SCFA_PLATFORM_LINUX && !SCFA_PLATFORM_WASM // see above
     static thread_local const auto thread = platform::posix::CurrentThreadId();
     sSimThread.store(thread, std::memory_order_relaxed);
 #endif

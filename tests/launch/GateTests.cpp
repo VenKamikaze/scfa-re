@@ -434,6 +434,29 @@ namespace
     EXPECT_EQ(
       Normalized("g(std::__ndk1::vector<std::__ndk1::span<int> >)"), "g(std::__1::vector<std::__1::span<int>>)"
     );
+    EXPECT_EQ(Normalized("h(std::__2::ratio<1ll, 1000000000ll>)"), "h(std::__1::ratio<1l, 1000000000l>)");
+    EXPECT_EQ(Normalized("x1ll(y2ll, long long)"), "x1ll(y2ll, long long)"); // names, no numbers
+  }
+
+  // WebAssembly has one section of code, and an addend in decimal behind each symbol.
+  TEST(
+    MathCalls,
+    OfAWebAssemblyObject
+  )
+  {
+    const auto calls = scfa::gates::math::CallsIn(
+      "a.o:\tfile format wasm\n\nDisassembly of section CODE:\n\n0000000000000000 <CODE>:\n"
+      "        # 2 functions in section.\n\n0000000000000001 <moho::Tick()>:\n       8:      \tcall\t0\n"
+      "\t\t0000000000000009:  R_WASM_FUNCTION_INDEX_LEB\tsinf+0\n"
+      "\t\t0000000000000011:  R_WASM_MEMORY_ADDR_LEB64\t_ZN4moho3expE+12\n",
+      "RELOCATION RECORDS FOR [CODE]:\nOFFSET TYPE VALUE\n0000000000000009 R_WASM_FUNCTION_INDEX_LEB sinf+0\n\n"
+      "RELOCATION RECORDS FOR [DATA]:\nOFFSET TYPE VALUE\n0000000000000054 R_WASM_TABLE_INDEX_I64 pow+0\n",
+      false,
+      [](std::string_view) {
+      return std::string{};
+    }
+    );
+    EXPECT_EQ(calls, (scfa::gates::math::Calls{{"sinf", "moho::Tick()"}, {"pow", "(an address in data)"}}));
   }
 
   // As the tools of Apple print an object: sections with a segment, '_' before each name, labels of the assembler.

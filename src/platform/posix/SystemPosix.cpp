@@ -31,7 +31,15 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#if SCFA_PLATFORM_LINUX // /proc, malloc_usable_size, sched_*affinity, gettid, prctl
+#if SCFA_PLATFORM_WASM // Emscripten's own calls, in place of the kernel's
+#include <emscripten/em_asm.h>
+#include <emscripten/heap.h>
+#include <emscripten/threading.h>
+#include <malloc.h>
+#include <sys/resource.h>
+
+extern "C" char __global_base; // the linker's symbol for the first byte of the program's data
+#elif SCFA_PLATFORM_LINUX      // /proc, malloc_usable_size, sched_*affinity, gettid, prctl
 #include <dirent.h>
 #include <malloc.h>
 #include <sys/prctl.h>
@@ -39,7 +47,7 @@
 #include <sys/syscall.h>
 
 extern "C" char __executable_start; // the GNU linkers' symbol for the image's first byte
-#elif SCFA_PLATFORM_MACOS           // Mach, the dyld and malloc zone APIs, getmntinfo, kqueue
+#elif SCFA_PLATFORM_MACOS // Mach, the dyld and malloc zone APIs, getmntinfo, kqueue
 #include <CoreFoundation/CoreFoundation.h>
 #include <crt_externs.h>
 #include <dlfcn.h>
@@ -72,9 +80,289 @@ void objc_autoreleasePoolPop(void* pool);
 }
 #endif
 
+#if SCFA_PLATFORM_WASM // the C library's _Exit, called on another thread than JavaScript's, leaves the program running
+/**
+ * In place of the C library's, for _exit and std::_Exit too: ends every thread at once, and runs no destructor.
+ * Emscripten's own asks JavaScript's thread to end the program. That one refuses as long as main() runs on another
+ * thread (-sPROXY_TO_PTHREAD), which it does here, so the program would stay without doing anything.
+ */
+extern "C" __attribute__((noreturn)) void _Exit(
+  const int code
+)
+{
+  // clang-format off
+  MAIN_THREAD_ASYNC_EM_ASM({
+    if (typeof process !== "undefined" && process.exit) {
+      process.exit($0);
+    }
+    PThread.terminateAllThreads();
+  }, code);
+  // clang-format on
+  for (;;) {
+    ::emscripten_thread_sleep(1000.0); // this thread ends with the others
+  }
+}
+#endif
+
 namespace platform::posix
 {
-#if SCFA_PLATFORM_LINUX // the /proc file system and the Linux scheduler calls
+#if SCFA_PLATFORM_WASM // no kernel: JavaScript has the arguments and the number of CPUs
+  namespace
+  {
+    /**
+     * Writes `process.argv` from its entry `first` on, each with a zero behind it, and returns the bytes written. Only
+     * whole entries, as many as fit. Nothing in a browser, where a page starts the program without arguments.
+     * On the main thread alone: Node.js gives a worker the same list, other hosts need not.
+     */
+    [[nodiscard]] std::size_t ReadNodeArguments(
+      char* const out,
+      const std::size_t capacity,
+      const int first,
+      const int count
+    ) noexcept
+    {
+      // clang-format off
+      const int written = MAIN_THREAD_EM_ASM_INT({
+        if (typeof process === "undefined" || !process.argv) {
+          return 0;
+        }
+        const encoder = new TextEncoder();
+        let written = 0;
+        for (const argument of process.argv.slice($2, $2 + $3)) {
+          const bytes = encoder.encode(argument);
+          if (written + bytes.length + 1 > $1) {
+            break;
+          }
+          HEAPU8.set(bytes, $0 + written);
+          written += bytes.length;
+          HEAPU8[$0 + written] = 0;
+          written += 1;
+        }
+        return written;
+      }, out, static_cast<int>(std::min(capacity, std::size_t{1} << 30)), first, count);
+      // clang-format on
+      return static_cast<std::size_t>(written);
+    }
+
+    /// The threads that asked for their id and still run: no kernel tells which there are. No heap, whose allocator
+    /// asks too. One that finds no place is as one that has ended, but a program has a few dozen.
+    std::atomic<std::uint32_t> sThreadIds[4096];
+
+    struct ThreadsOwnId
+    {
+      std::uint32_t id = static_cast<std::uint32_t>(::gettid());
+      std::atomic<std::uint32_t>* place = nullptr;
+
+      ThreadsOwnId() noexcept
+      {
+        for (std::atomic<std::uint32_t>& free : sThreadIds) {
+          if (std::uint32_t none = 0; free.compare_exchange_strong(none, id)) {
+            place = &free;
+            return;
+          }
+        }
+      }
+
+      ThreadsOwnId(const ThreadsOwnId&) = delete;
+      ThreadsOwnId& operator=(const ThreadsOwnId&) = delete;
+
+      ~ThreadsOwnId()
+      {
+        if (place != nullptr) {
+          place->store(0);
+        }
+      }
+    };
+
+    /// Every CPU the host says it has; a browser may name fewer than there are.
+    [[nodiscard]] std::uint64_t OnlineCpuMask() noexcept
+    {
+      const unsigned count = static_cast<unsigned>(std::max(::emscripten_num_logical_cores(), 1));
+      return count >= 64 ? ~0ull : (1ull << count) - 1;
+    }
+
+    /// What SetProcessCpuMask and SetThreadCpuMask were last given, as on macOS: there is nothing to apply it to.
+    std::atomic<std::uint64_t> sProcessMask{0};
+    thread_local std::uint64_t tThreadMask = 0;
+  } // namespace
+
+  std::uint32_t CurrentThreadId() noexcept
+  {
+    thread_local const ThreadsOwnId own;
+    return own.id;
+  }
+
+  bool ThreadExists(
+    const std::uint32_t threadId
+  ) noexcept
+  {
+    return threadId != 0 && std::ranges::any_of(sThreadIds, [threadId](const std::atomic<std::uint32_t>& id) {
+      return id.load() == threadId;
+    });
+  }
+
+  std::size_t ReadArguments(
+    char* const out,
+    const std::size_t capacity
+  ) noexcept
+  {
+    return ReadNodeArguments(out, capacity, 1, 1 << 20); // before them stands Node.js itself
+  }
+
+  std::size_t AllocationSize(
+    const void* const block
+  ) noexcept
+  {
+    return ::malloc_usable_size(const_cast<void*>(block));
+  }
+
+  CpuMasks ReportedCpuMasks(
+    const std::uint64_t recorded,
+    const std::optional<std::uint64_t> online
+  ) noexcept
+  {
+    return online ? CpuMasks{recorded & *online, *online} : CpuMasks{recorded, recorded};
+  }
+
+  CpuMasks CpuMasksFromOnlineList(
+    const char*
+  ) noexcept
+  {
+    return CurrentCpuMasks(); // the list is a file of Linux's kernel
+  }
+
+  CpuMasks CurrentCpuMasks() noexcept
+  {
+    const std::uint64_t online = OnlineCpuMask();
+    const std::uint64_t given = sProcessMask.load(std::memory_order_relaxed) & online;
+    return {given != 0 ? given : online, online};
+  }
+
+  unsigned ProcessCpuCount() noexcept
+  {
+    return static_cast<unsigned>(std::popcount(CurrentCpuMasks().process));
+  }
+
+  bool SetProcessCpuMask(
+    const std::uint64_t mask
+  ) noexcept
+  {
+    const std::uint64_t wanted = mask & OnlineCpuMask();
+    if (wanted == 0) {
+      errno = EINVAL; // as Linux refuses it; the process keeps the set it has
+      return false;
+    }
+    sProcessMask.store(wanted, std::memory_order_relaxed);
+    return true;
+  }
+
+  std::uint32_t CpusForNewThread() noexcept
+  {
+    return 0;
+  }
+
+  void TakeProcessCpus(
+    std::uint32_t
+  ) noexcept
+  {}
+
+  std::uint64_t SetThreadCpuMask(
+    const std::uint64_t mask
+  ) noexcept
+  {
+    const std::uint64_t previous = ThreadCpuMask();
+    tThreadMask = mask;
+    return previous;
+  }
+
+  std::uint64_t ThreadCpuMask() noexcept
+  {
+    return tThreadMask != 0 ? tThreadMask : CurrentCpuMasks().process;
+  }
+
+  void SetThreadsCpuMasks(
+    const std::function<std::uint64_t(std::uint32_t)>&
+  )
+  {}
+
+  std::vector<unsigned> CpuSpeeds(
+    const std::string&
+  )
+  {
+    return {};
+  }
+
+  std::vector<std::uint64_t> CoreCpuMasks()
+  {
+    std::vector<std::uint64_t> cores; // which CPUs share a core is not told
+    const std::uint64_t online = OnlineCpuMask();
+    for (unsigned cpu = 0; cpu < 64; ++cpu) {
+      if (const std::uint64_t bit = 1ull << cpu; (online & bit) != 0) {
+        cores.push_back(bit);
+      }
+    }
+    return cores;
+  }
+
+  std::vector<std::uint64_t> NumaNodeCpuMasks()
+  {
+    return {OnlineCpuMask()};
+  }
+
+  unsigned CurrentProcessorNumber() noexcept
+  {
+    return 0;
+  }
+
+  std::optional<MemoryRegion> FindMemoryRegion(
+    const std::uintptr_t address
+  ) noexcept
+  {
+    // One memory, all of it readable and writable, the address 0 too: only what lies behind its end faults.
+    const std::uintptr_t end = ::emscripten_get_heap_size();
+    if (address == 0 || address >= end) {
+      return std::nullopt;
+    }
+    return MemoryRegion{.begin = 0, .end = end, .readable = true, .writable = true, .isPrivate = true};
+  }
+
+  void* ExecutableImageBase() noexcept
+  {
+    return &__global_base; // where the program's data begins: its code has no address
+  }
+
+  std::size_t ReadExecutablePath(
+    char* const out,
+    const std::size_t bytes
+  ) noexcept
+  {
+    out[0] = '\0';
+    return ReadNodeArguments(out, bytes, 1, 1) != 0 ? std::strlen(out) : 0u; // the script that Node.js runs
+  }
+
+  std::string ExecutablePath()
+  {
+    char path[4096];
+    return std::string(path, ReadExecutablePath(path, sizeof(path)));
+  }
+
+  std::vector<std::string> MountPoints()
+  {
+    return {};
+  }
+
+  char** Environment() noexcept
+  {
+    return environ;
+  }
+
+  void ExitWithParent(
+    int
+  ) noexcept
+  {
+    // Nothing of WebAssembly starts a program that would have to end with it.
+  }
+#elif SCFA_PLATFORM_LINUX // the /proc file system and the Linux scheduler calls
   namespace
   {
     /// A CPU list file ("0-3,8-11") as a mask; nothing when it can't be read.
@@ -898,7 +1186,7 @@ namespace platform::posix
     std::snprintf(tThreadName, sizeof(tThreadName), "%s", name);
 #if SCFA_PLATFORM_MACOS // names the calling thread alone
     (void)::pthread_setname_np(tThreadName);
-#else
+#elif !SCFA_PLATFORM_WASM // whose threads have no names outside the program
     if (::gettid() != ::getpid()) { // the first thread's name is the program's, by which others look for it
       char cut[16];
       std::snprintf(cut, sizeof(cut), "%s", name);
@@ -915,6 +1203,8 @@ namespace platform::posix
 #if SCFA_PLATFORM_MACOS // quality-of-service classes
     const qos_class_t asked = urgency == 0 ? QOS_CLASS_DEFAULT : QOS_CLASS_USER_INTERACTIVE;
     return ::pthread_set_qos_class_self_np(asked, 0) == 0;
+#elif SCFA_PLATFORM_WASM // all threads are equal there
+    return urgency != 0;
 #else
     // Only what was set here is taken back: a program may be started as a batch job on purpose (`chrt --batch`).
     // The process's start policy is asked once, at the first call in the process, and kept apart from this
@@ -1044,6 +1334,8 @@ namespace platform::posix
       : has == QOS_CLASS_USER_INITIATED                         ? "class user initiated"
       : has == QOS_CLASS_DEFAULT                                ? "class default"
                                                                 : "a lower class";
+#elif SCFA_PLATFORM_WASM
+    const char* const shown = "as every thread";
 #else
     char shown[32];
     std::snprintf(

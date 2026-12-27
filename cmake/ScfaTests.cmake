@@ -137,7 +137,10 @@ function(_scfa_add_tests_by_part)
   foreach(part IN LISTS SCFA_PARTS)
     if(of_${part})
       add_custom_target(scfa_tests_${part})
-      add_dependencies(scfa_tests_${part} ${of_${part}} scfa_test_watch) # ctest is started by it
+      add_dependencies(scfa_tests_${part} ${of_${part}})
+      if(TARGET scfa_test_watch) # ctest is started by it
+        add_dependencies(scfa_tests_${part} scfa_test_watch)
+      endif()
       if(TARGET scfa_stackdump) # it reads the stacks for it on Windows
         add_dependencies(scfa_tests_${part} scfa_stackdump)
       endif()
@@ -160,7 +163,9 @@ function(_scfa_tests_fail_when_empty)
 endfunction()
 
 function(scfa_add_tests_target directory)
-  _scfa_add_test_watch()
+  if(NOT SCFA_PLATFORM_WASM) # the program watches others, and there are none
+    _scfa_add_test_watch()
+  endif()
   _scfa_tests_fail_when_empty()
   _scfa_collect_gtest_targets("${directory}" targets)
   # Tests ctest runs that aren't GoogleTest programs: the difffuzz golden check (tools/difffuzz/dump.cmake), and the

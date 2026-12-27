@@ -1576,6 +1576,23 @@ LPVOID VirtualAlloc(
   const DWORD protect
 )
 {
+#if SCFA_PLATFORM_WASM // its mmap writes zeros to all of it at once, and ignores the address and the protection
+  (void)protect;
+  if (address != nullptr) {
+    return (allocationType & MEM_RESERVE) == 0 ? address : nullptr; // a commit: the memory is there already
+  }
+  // From the end of the memory, which nothing has used: zeros that take no room before they are written. It is never
+  // given back, and neither is it on Linux without its size (VirtualFree).
+  constexpr std::uintptr_t kGranularity = 65536; // that of Windows
+  void* const raw = ::sbrk(static_cast<std::intptr_t>(size + kGranularity));
+  if (raw == reinterpret_cast<void*>(-1)) {
+    SetErrnoError();
+    return nullptr;
+  }
+  return reinterpret_cast<LPVOID>(
+    (reinterpret_cast<std::uintptr_t>(raw) + kGranularity - 1) / kGranularity * kGranularity
+  );
+#else
   const int protection = protect == PAGE_NOACCESS ? PROT_NONE
     : protect == PAGE_READONLY                    ? PROT_READ
                                                   : (PROT_READ | PROT_WRITE);
@@ -1591,6 +1608,7 @@ LPVOID VirtualAlloc(
     return nullptr;
   }
   return mapped;
+#endif
 }
 
 BOOL VirtualFree(
@@ -1599,11 +1617,17 @@ BOOL VirtualFree(
   const DWORD freeType
 )
 {
+#if SCFA_PLATFORM_WASM // see VirtualAlloc
+  (void)address;
+  (void)size;
+  return (freeType & MEM_RELEASE) == 0 ? TRUE : FALSE;
+#else
   if ((freeType & MEM_RELEASE) != 0) {
     // MEM_RELEASE passes size 0 on Windows; the reservation's size is not known here.
     return size != 0 && ::munmap(address, size) == 0 ? TRUE : FALSE;
   }
   return ::mprotect(address, size, PROT_NONE) == 0 ? TRUE : FALSE;
+#endif
 }
 
 SIZE_T VirtualQuery(
@@ -3042,6 +3066,10 @@ unsigned int _controlfp(
     platform::WriteMxcsr(mxcsr);
   }
   return ((mxcsr >> 13) & 3u) << 8;
+#elif SCFA_ARCH_WASM64 // no control register: to nearest, always
+  (void)newValue;
+  (void)mask;
+  return 0;
 #else
   // ARM64: FPCR.RMode (bits 22-23) is 0 nearest, 1 up, 2 down, 3 toward zero; the CRT's field is
   // 0 nearest, 1 down, 2 up, 3 chop. Swapping up and down maps either way.
@@ -3608,6 +3636,19 @@ char** __argv = nullptr;
 
 namespace
 {
+#if SCFA_PLATFORM_WASM // an initialiser gets no arguments there
+  __attribute__((constructor(101))) void CaptureCommandLine()
+  {
+    static char bytes[65536];
+    static char* words[4096];
+    const std::size_t length = platform::posix::ReadArguments(bytes, sizeof(bytes));
+    for (std::size_t at = 0; at < length && __argc + 1 < static_cast<int>(std::size(words)); ++__argc) {
+      words[__argc] = bytes + at;
+      at += std::strlen(bytes + at) + 1;
+    }
+    __argv = words;
+  }
+#else
   __attribute__((constructor(101))) void CaptureCommandLine(
     const int argc,
     char** const argv,
@@ -3617,6 +3658,7 @@ namespace
     __argc = argc;
     __argv = argv;
   }
+#endif
 } // namespace
 
 #endif // !SCFA_PLATFORM_WINDOWS

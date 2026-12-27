@@ -678,7 +678,7 @@ namespace
     const std::size_t end = text.find("**No row is held", begin);
     std::set<std::string> told;
     if (begin != std::string::npos && end != std::string::npos) {
-      static const std::regex row("`((?:WINDOWS|LINUX|ANDROID|MACOS|ALL|LIBRARY|IMAGE) [\\w-]+)`");
+      static const std::regex row("`((?:WINDOWS|LINUX|ANDROID|MACOS|WASM|ALL|LIBRARY|IMAGE) [\\w-]+)`");
       const std::string table = text.substr(begin, end - begin);
       for (std::sregex_iterator at(table.begin(), table.end(), row), none; at != none; ++at) {
         told.insert((*at)[1]);

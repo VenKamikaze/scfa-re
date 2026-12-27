@@ -84,6 +84,14 @@ scfa_tool(ANDROID ndk RELEASE 30.0.16248370
   # android-ndk-<release>-linux.zip, which .github/actions/android-build fetches
   SHA256 linux-x64 753611f410d002cfcd3f3dc2ef49aad532089d3180b436c060a90bf0fcb64df2)
 
+# Emscripten: its clang, its C and C++ libraries and the Node.js that runs the programs.
+scfa_tool(WASM emsdk RELEASE 7.0.5
+  PROOF "it compiles the simulation: recorded games on every system, bit for bit"
+  NEWEST github:emscripten-core/emsdk
+  NOTES https://github.com/emscripten-core/emscripten/blob/main/ChangeLog.md
+  TAG emscripten-core/emsdk <release>
+  UNCHECKED "emsdk fetches the compiler itself, by the release that it is asked for")
+
 # LLVM's, as on the other systems, and not Apple's clang, which comes with Xcode and has numbers of its own. Xcode gives
 # the rest, the row below, and cmake/ScfaXcode.cmake finds one whose SDK is new enough.
 scfa_tool(MACOS llvm RELEASE 23.1.7

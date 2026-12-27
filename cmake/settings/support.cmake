@@ -5,15 +5,25 @@
 scfa_support(WINDOWS X86 CLANG_CL LEGACY)
 scfa_support(WINDOWS X64 CLANG_CL)
 scfa_support(WINDOWS ARM64 "-- the port has not begun: the assembler files and the software x87 are not tried there")
+scfa_support(WINDOWS WASM64 "-- only WebAssembly has it")
 
 scfa_support(LINUX X86 "-- no distribution that has the libraries of the client is 32-bit any more")
 scfa_support(LINUX X64 CLANG)
 scfa_support(LINUX ARM64 "-- the port has not begun: the toolchain file and the packages are for x64")
+scfa_support(LINUX WASM64 "-- only WebAssembly has it")
 
 scfa_support(MACOS X86 "-- no macOS since 10.15 runs a 32-bit program")
 scfa_support(MACOS X64 "-- not built yet: https://github.com/Draiget/scfa-re/issues/273")
 scfa_support(MACOS ARM64 CLANG)
+scfa_support(MACOS WASM64 "-- only WebAssembly has it")
 
 scfa_support(ANDROID X86 "-- the NDK's 32-bit libraries are not tried")
 scfa_support(ANDROID X64 NDK) # for the emulator
 scfa_support(ANDROID ARM64 NDK)
+scfa_support(ANDROID WASM64 "-- only WebAssembly has it")
+
+# WebAssembly, run by Node.js: docs/development/WEBASSEMBLY.md
+scfa_support(WASM X86 "-- it is no processor of WebAssembly")
+scfa_support(WASM X64 "-- it is no processor of WebAssembly")
+scfa_support(WASM ARM64 "-- it is no processor of WebAssembly")
+scfa_support(WASM WASM64 EMCC)

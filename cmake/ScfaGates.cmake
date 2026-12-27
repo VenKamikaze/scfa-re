@@ -39,7 +39,7 @@ set(_scfa_gates_sources
   "${PROJECT_SOURCE_DIR}/cmake/gates/MathCalls.cpp"
   "${PROJECT_SOURCE_DIR}/cmake/gates/X87Includes.cpp"
   "${PROJECT_SOURCE_DIR}/src/scfa/core/algorithms/SHA256.cpp")
-if(SCFA_PLATFORM_ANDROID)
+if(SCFA_PLATFORM_ANDROID OR SCFA_PLATFORM_WASM)
   # Built for the machine that builds, with its own compiler, as cmake/ScfaLuaArchive.cmake does with its packer.
   include(ExternalProject)
   set(_scfa_gates_host "${CMAKE_BINARY_DIR}/host/gates")

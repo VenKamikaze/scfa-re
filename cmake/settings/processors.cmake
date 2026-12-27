@@ -2,9 +2,9 @@
 # floor: the oldest processor that the game supports, the default of each build, and the game that everybody can take.
 # docs/development/BUILDING.md, "Processors", explains how to add one.
 #
-# scfa_processor(<name> ARCH <X86|X64|ARM64> WHAT "<who has it>"
+# scfa_processor(<name> ARCH <X86|X64|ARM64|WASM64> WHAT "<who has it>"
 #   INCLUDES <row>                        the level below it
-#   WINDOWS|LINUX|MACOS|ANDROID <option>  or "-- <reason>" where nothing has to be said, or the level does not exist
+#   WINDOWS|LINUX|MACOS|ANDROID|WASM <option>  or "-- <reason>" where nothing has to be said, or the level does not exist
 #   HAS_LINUX <flags of /proc/cpuinfo>    how a computer is recognised; without any, no command takes the row by itself
 #   HAS_WINDOWS <numbers of IsProcessorFeaturePresent>
 #   HAS_MACOS <generation in machdep.cpu.brand_string>
@@ -27,6 +27,7 @@ scfa_processor(x86-sse2 ARCH X86 WHAT "every processor since 2001"
   LINUX "-- there is no 32-bit build"
   MACOS "-- there is no 32-bit build"
   ANDROID "-- there is no 32-bit build"
+  WASM "-- WebAssembly has a row of its own"
   RELEASE_WINDOWS yes
   PROVED yes)
 
@@ -35,6 +36,7 @@ scfa_processor(x86-64 ARCH X64 WHAT "every 64-bit processor of Intel and AMD"
   LINUX "-- the compiler's default"
   MACOS "-- there is no build for Macs with an Intel processor yet"
   ANDROID "-- the NDK's default"
+  WASM "-- WebAssembly has a row of its own"
   RELEASE_WINDOWS yes
   RELEASE_LINUX yes
   RELEASE_ANDROID "-- only emulators run it"
@@ -46,6 +48,7 @@ scfa_processor(x86-64-v2 ARCH X64 WHAT "Intel since Nehalem, 2008, and AMD since
   LINUX -march=x86-64-v2
   MACOS "-- there is no build for Macs with an Intel processor yet"
   ANDROID "-- the NDK builds for one level only"
+  WASM "-- WebAssembly has a row of its own"
   HAS_WINDOWS 36 37 38 # SSSE3, SSE4.1, SSE4.2
   HAS_LINUX cx16 lahf_lm popcnt sse4_1 sse4_2 ssse3
   RELEASE_WINDOWS "-- who has this has mostly the next level too"
@@ -58,6 +61,7 @@ scfa_processor(x86-64-v3 ARCH X64 WHAT "Intel Core since Haswell, 2013, and AMD 
   LINUX -march=x86-64-v3
   MACOS "-- there is no build for Macs with an Intel processor yet"
   ANDROID "-- the NDK builds for one level only"
+  WASM "-- WebAssembly has a row of its own"
   HAS_WINDOWS 40 # AVX2, and every processor of Intel and AMD with it has the others
   HAS_LINUX abm avx avx2 bmi1 bmi2 f16c fma movbe xsave
   RELEASE_WINDOWS yes
@@ -70,6 +74,7 @@ scfa_processor(arm64 ARCH ARM64 WHAT "every 64-bit ARM processor of a phone or o
   MACOS "-- each Mac has at least the next row"
   # An atomic operation looks at run time whether the processor has the fast instruction, the NDK's default.
   ANDROID "-- the NDK's default"
+  WASM "-- WebAssembly has a row of its own"
   RELEASE_WINDOWS "-- there is no build for Windows on ARM yet"
   RELEASE_ANDROID yes
   PROVED yes)
@@ -80,6 +85,7 @@ scfa_processor(arm64-v8.2 ARCH ARM64 WHAT "phones since about 2018"
   LINUX "-- there is no build for it"
   MACOS "-- Macs have rows of their own"
   ANDROID -march=armv8.2-a
+  WASM "-- WebAssembly has a row of its own"
   RELEASE_ANDROID "-- an app holds one library for all 64-bit ARM phones"
   PROVED "-- no recorded game was played with it")
 
@@ -88,6 +94,7 @@ scfa_processor(apple-m1 ARCH ARM64 WHAT "every Mac with an Apple processor"
   LINUX "-- a processor of Macs"
   MACOS -mcpu=apple-m1
   ANDROID "-- a processor of Macs"
+  WASM "-- WebAssembly has a row of its own"
   HAS_MACOS 1
   RELEASE_MACOS yes
   PROVED yes)
@@ -98,6 +105,7 @@ scfa_processor(apple-m2 ARCH ARM64 WHAT "Macs since 2022, with the Pro, Max and 
   LINUX "-- a processor of Macs"
   MACOS -mcpu=apple-m2
   ANDROID "-- a processor of Macs"
+  WASM "-- WebAssembly has a row of its own"
   HAS_MACOS 2
   RELEASE_MACOS yes
   PROVED "-- there was no such Mac to play recorded games on")
@@ -108,6 +116,7 @@ scfa_processor(apple-m3 ARCH ARM64 WHAT "Macs since 2023, with the Pro, Max and 
   LINUX "-- a processor of Macs"
   MACOS -mcpu=apple-m3
   ANDROID "-- a processor of Macs"
+  WASM "-- WebAssembly has a row of its own"
   HAS_MACOS 3
   RELEASE_MACOS yes
   PROVED "-- there was no such Mac to play recorded games on")
@@ -118,6 +127,7 @@ scfa_processor(apple-m4 ARCH ARM64 WHAT "Macs since 2024, with the Pro, Max and 
   LINUX "-- a processor of Macs"
   MACOS -mcpu=apple-m4
   ANDROID "-- a processor of Macs"
+  WASM "-- WebAssembly has a row of its own"
   HAS_MACOS 4
   RELEASE_MACOS yes
   PROVED "-- no recorded game was played with it yet")
@@ -128,6 +138,7 @@ scfa_processor(apple-m5 ARCH ARM64 WHAT "Macs since 2025, with the Pro, Max and 
   LINUX "-- a processor of Macs"
   MACOS -mcpu=apple-m5
   ANDROID "-- a processor of Macs"
+  WASM "-- WebAssembly has a row of its own"
   HAS_MACOS 5
   RELEASE_MACOS yes
   PROVED "-- there was no such Mac to play recorded games on")
@@ -138,6 +149,16 @@ scfa_processor(apple-m6 ARCH ARM64 WHAT "Macs since 2026, with the Pro, Max and 
   LINUX "-- a processor of Macs"
   MACOS -mcpu=apple-m6
   ANDROID "-- a processor of Macs"
+  WASM "-- WebAssembly has a row of its own"
   HAS_MACOS 6
   RELEASE_MACOS yes
   PROVED "-- there was no such Mac to play recorded games on")
+
+scfa_processor(wasm64 ARCH WASM64 WHAT "browsers and Node.js with 64-bit memory and the 128-bit vectors of WebAssembly"
+  WINDOWS "-- only WebAssembly has it"
+  LINUX "-- only WebAssembly has it"
+  MACOS "-- only WebAssembly has it"
+  ANDROID "-- only WebAssembly has it"
+  WASM -msimd128 # never -mrelaxed-simd: its results depend on the computer that runs it
+  RELEASE_WASM "-- nobody gets a package of it yet (docs/development/WEBASSEMBLY.md)"
+  PROVED "-- no recorded game was played with it yet")
