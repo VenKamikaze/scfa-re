@@ -128,17 +128,12 @@ namespace
   }
 
   /**
-   * Our master server (docs/servers/CLIENT_SERVER.md), the one this build lists when control-services.txt doesn't
-   * exist: its public name, reachable from anywhere (builds before it followed c2s-scfa.draiget.dev, which stays).
-   * Until it answers once it stays out of sight (ControlServiceClient::SetQuietUntilLive).
-   */
-  constexpr const char* kBuiltInControlService = "https://scfare-master.draiget.dev";
-
-  /**
    * Our control services (docs/servers/CONTROL_SERVICE.md) whose lobbies the launcher lists beside FAF's games: one
-   * address per line in control-services.txt in DataFolder() ('#' starts a comment), else kBuiltInControlService.
+   * address per line in control-services.txt in DataFolder() ('#' starts a comment), else `builtIn`.
    */
-  std::vector<std::string> ControlServiceAddresses()
+  std::vector<std::string> ControlServiceAddresses(
+    const std::string& builtIn
+  )
   {
     std::vector<std::string> out;
     const auto add = [&out](std::string line) {
@@ -167,7 +162,7 @@ namespace
         add(line);
       }
     } else {
-      add(kBuiltInControlService);
+      add(builtIn);
     }
     if (const char* const test = std::getenv(SCFA_ENV("ONLINE_CONTROL")); test != nullptr) {
       std::string all = test;
@@ -254,7 +249,7 @@ namespace
    */
   bool OnFafMainLobby()
   {
-    return std::string_view(CurrentServer().name) == "main" && TestSetting(SCFA_ENV("ONLINE_WS")).empty() &&
+    return std::string_view(CurrentServer().base) == "main" && TestSetting(SCFA_ENV("ONLINE_WS")).empty() &&
       TestSetting(SCFA_ENV("ONLINE_USER_SERVICE")).empty();
   }
 
@@ -314,6 +309,9 @@ namespace
       settings.userServiceUrl = service;
     }
     settings.webSocketUrl = TestSetting(SCFA_ENV("ONLINE_WS"));
+    settings.reachAt = [server = &CurrentServer()](const std::string& url) {
+      return scfa::update::ServiceUrlOn(*server, url);
+    };
     settings.testUniqueId = TestSetting(SCFA_ENV("ONLINE_TEST_UNIQUE_ID"));
     return settings;
   }
@@ -601,6 +599,7 @@ namespace
     }
 
     std::string notice;
+    std::string refusal; // why FAF refused the last request to host or join; empty with each new one
     FafSocial social;
     /// The last hand-off of the sign-in page to the browser: "" (none yet), "opening", "opened", or why it failed. A
     /// thread of its own writes it, as the shell can take a moment.
@@ -999,12 +998,25 @@ namespace
     return true;
   }
 
+  /** What the last game or refusal left is over once FAF is asked again: the next refusal is about this request. */
+  void ForgetLastAnswer(
+    Service& s
+  )
+  {
+    s.refusal.clear();
+    if (s.match == MatchState::Failed) {
+      s.match = MatchState::Idle;
+      s.matchMessage.clear();
+    }
+  }
+
   /** Asks FAF to host `request`, keeping its map for the game_launch that follows. */
   std::expected<void, std::string> HostOnFaf(
     Service& s,
     const FafHostRequest& request
   )
   {
+    ForgetLastAnswer(s);
     auto sent = s.lobby.HostGame(request);
     s.hostedMap = sent ? request.mapname : std::string();
     return sent;
@@ -1017,6 +1029,7 @@ namespace
     const std::string& password
   )
   {
+    ForgetLastAnswer(s);
     s.hostedMap.clear();
     return s.lobby.JoinGame(uid, password);
   }
@@ -1232,7 +1245,9 @@ namespace
     });
 
     ReplayRelaySettings relaySettings;
-    relaySettings.userServiceUrl = GameLobbySettings().userServiceUrl; // the chosen server's
+    const FafServerSessionSettings lobbySettings = GameLobbySettings(); // the chosen server's
+    relaySettings.userServiceUrl = lobbySettings.userServiceUrl;
+    relaySettings.reachAt = lobbySettings.reachAt;
     s.relay = std::make_unique<ReplayRelay>(relaySettings);
     s.relay->SetLog(LogLine);
     if (OnFafMainLobby()) {
@@ -1563,8 +1578,8 @@ namespace
   }
 
   /**
-   * table FafOnline_Status(): signIn, message, code, url, pageOpen, secondsLeft, login; lobby, lobbyMessage, notice;
-   * match, matchMessage; matchmaking; loadedMod; servers, serversMessage, serverCount (our control services);
+   * table FafOnline_Status(): signIn, message, code, url, pageOpen, secondsLeft, login; lobby, lobbyMessage, notice,
+   * refusal; match, matchMessage; matchmaking; loadedMod; servers, serversMessage, serverCount (our control services);
    * serviceList.
    */
   int StatusBody(
@@ -1602,6 +1617,7 @@ namespace
     }
     SetField(L, "lobbyRetryIn", std::ceil(retryIn)); // seconds to the next try after a failure; 0: none planned
     SetField(L, "notice", s.notice);
+    SetField(L, "refusal", s.refusal);
     SetField(L, "match", MatchStateName(s.match));
     // The FAF game the match is (its uid in FafOnline_Games), for the lobby screen's title and rules.
     SetField(L, "matchGame", s.match == MatchState::Idle ? std::string() : s.launch.uid);
@@ -2537,6 +2553,16 @@ namespace
     if (gService && gService->match != MatchState::Idle && gService->match != MatchState::Failed) {
       lua_pushboolean(L, 0);
       lua_pushstring(L, "leave the game first");
+      return 2;
+    }
+    // The service that starts again ends a server started for the player's own game, and a request for one.
+    bool hosting = gServerRequest && !gServerRequest->done.load();
+#if SCFA_SERVER_MODE
+    hosting = hosting || (gHostedGame && gHostedGame->Running());
+#endif
+    if (hosting && name != CurrentServer().name) {
+      lua_pushboolean(L, 0);
+      lua_pushstring(L, "stop the game you host first");
       return 2;
     }
     if (name != CurrentServer().name) {
@@ -4115,7 +4141,9 @@ namespace
         return {};
       }
       ReplayRelaySettings settings;
-      settings.userServiceUrl = GameLobbySettings().userServiceUrl;
+      const FafServerSessionSettings lobbySettings = GameLobbySettings();
+      settings.userServiceUrl = lobbySettings.userServiceUrl;
+      settings.reachAt = lobbySettings.reachAt;
       scfa::Logf("ONLINE: requesting live replay for game %s", uid.c_str());
       s.liveViewer = std::make_unique<LiveReplayViewer>(settings);
       s.liveSessionSeen = false;
@@ -4575,7 +4603,7 @@ namespace
       nullptr,
       "<global>",
       "table FafOnline_Server() - the FAF server played on (name, title) and the servers there are, each with the "
-      "account its kept sign-in is for."
+      "account its kept sign-in is for. A name with '-ru' is the same server through FAF's relay in Russia."
     );
     static CScrLuaBinder setServer(
       moho::SCR_UserLuaInitSet(),
@@ -4583,7 +4611,8 @@ namespace
       &Binding<&SetServerBody>,
       nullptr,
       "<global>",
-      "bool, string FafOnline_SetServer(name) - plays on FAF's main or test server from now on."
+      "bool, string FafOnline_SetServer(name) - plays on FAF's main or test server from now on ('main', 'test'), or on "
+      "it through FAF's relay in Russia ('main-ru', 'test-ru')."
     );
     static CScrLuaBinder retryLobby(
       moho::SCR_UserLuaInitSet(),
@@ -4849,6 +4878,8 @@ namespace
         s.handoffStep = 3;
       } else if (s.match == MatchState::Failed) {
         EndHandoff(s, "failed", s.matchMessage);
+      } else if (intent.kind != HandoffIntent::Kind::Queue && s.match == MatchState::Idle && !s.refusal.empty()) {
+        EndHandoff(s, "failed", "FAF refused the game: " + s.refusal);
       } else if (
         intent.kind != HandoffIntent::Kind::Queue && s.match == MatchState::Idle &&
         now - s.handoffSince > std::chrono::seconds(60)
@@ -5129,12 +5160,14 @@ void moho::ONLINE_Frame()
   if (s.SignedIn() && !s.lobbyStarted && !moho::CFG_FafClientMayBeSignedIn()) {
     s.lobby.Connect(s.Tokens());
     s.lobbyStarted = true;
-    for (const std::string& address : ControlServiceAddresses()) {
+    // Our master server by the name that suits the way to FAF's server. Until it answers once it stays out of sight.
+    const std::string master = CurrentServer().master;
+    for (const std::string& address : ControlServiceAddresses(master)) {
       auto control =
         std::make_unique<ControlServiceClient>(address, std::string("scfa-re-client/") + scfa::diag::BuildVersion());
       control->SetLog(LogLine);
       control->SetTokens(s.Tokens());
-      control->SetQuietUntilLive(address == kBuiltInControlService);
+      control->SetQuietUntilLive(address == master);
       control->Start();
       LogLine(("control service " + address + ": following its lobbies").c_str());
       s.controls.push_back(std::move(control));
@@ -5309,8 +5342,13 @@ void moho::ONLINE_Frame()
       s.partyMembers.clear();
       s.partyNote = "You were removed from the party.";
       LogLine("party: removed from the party");
+    } else if (std::string why = FafServerSession::GameRefusal(message); !why.empty()) {
+      s.refusal = std::move(why);
+      LogLine(("FAF refused: " + s.refusal).c_str());
     } else if (command == "notice") {
       s.notice = message.String("text");
+    } else if (command == "failed_message") {
+      LogLine(("FAF refused a message: " + message.String("message")).c_str());
     } else if (command == "game_launch") {
       // A matched game starts as any other; the search is over.
       s.matchmaking = "idle";
@@ -5571,6 +5609,25 @@ std::string moho::ONLINE_ApiBase()
 std::string moho::ONLINE_ContentBase()
 {
   return CurrentServer().content;
+}
+
+std::string moho::ONLINE_ContentUrl(
+  const std::string& url
+)
+{
+  return scfa::update::ContentUrlOn(CurrentServer(), url);
+}
+
+std::string moho::ONLINE_ServiceUrl(
+  const std::string& url
+)
+{
+  return scfa::update::ServiceUrlOn(CurrentServer(), url);
+}
+
+bool moho::ONLINE_ThroughRelay()
+{
+  return std::string_view(CurrentServer().name) != CurrentServer().base;
 }
 
 std::string moho::ONLINE_ReplayBase()

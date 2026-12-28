@@ -92,6 +92,6 @@ The check of the math functions that the simulation calls ([`MathCalls.h`](../..
 ## Not there yet
 
 - **A browser.** The programs are linked for Node.js (`-sENVIRONMENT=node -sNODERAWFS`). A page needs another way to the files, and the headers for shared memory (`Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`).
-- **Graphics, sound, input:** the game client is not built.
+- **Graphics, sound, input:** the game client is not built. Static objects are made on another thread than the one that runs `main()`, so what remembers the main thread while they are made, as the client's worker pool does ([`UserWorkerPool.cpp`](../../src/moho/app/UserWorkerPool.cpp)), remembers the wrong one: that pool would run everything on one thread.
 - **Network:** `scfa_online` and the server are not built. A browser has no UDP and no TCP.
 - **Tests that start other programs or break on purpose:** crash reports, priorities of threads and the watcher of tests are about processes, and there are none.
